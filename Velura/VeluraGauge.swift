@@ -75,8 +75,8 @@ struct VeluraGauge: View {
 
     private func arcGauge(size: CGSize) -> some View {
         let lineWidth = max(10, min(size.width, size.height) * 0.042)
-        let center = CGPoint(x: size.width / 2, y: size.height * 0.55)
-        let radius = min(size.width * 0.42, size.height * 0.4)
+        let center = CGPoint(x: size.width / 2, y: size.height * 0.52)
+        let radius = min(size.width * 0.43, size.height * 0.44)
 
         return ZStack {
             ForEach(0...10, id: \.self) { index in
@@ -106,7 +106,7 @@ struct VeluraGauge: View {
                 label(value: value, center: center, radius: radius, lineWidth: lineWidth)
             }
 
-            readout(size: size, numberSize: min(size.width * 0.34, 132 * dynamicTypeSize.veluraScaleFactor))
+            readout(size: size, numberSize: min(size.width * 0.32, 126 * dynamicTypeSize.veluraScaleFactor))
                 .position(x: center.x, y: center.y + radius * 0.02)
         }
     }
@@ -134,12 +134,12 @@ struct VeluraGauge: View {
     private func label(value: Double, center: CGPoint, radius: CGFloat, lineWidth: CGFloat) -> some View {
         let fraction = maximum > 0 ? value / maximum : 0
         let angle = Angle.degrees(135 + 270 * fraction)
-        let position = point(center: center, radius: radius - lineWidth * 1.55, angle: angle)
+        let position = point(center: center, radius: radius - lineWidth * 1.35, angle: angle)
 
         return Text("\(Int(value.rounded()))")
-            .font(.system(size: 11, weight: .medium))
+            .font(.system(size: 12, weight: .medium))
             .monospacedDigit()
-            .foregroundStyle(SpeedometerStyle.foreground.opacity(0.55))
+            .foregroundStyle(SpeedometerStyle.foreground.opacity(0.6))
             .position(position)
     }
 
@@ -156,7 +156,7 @@ struct VeluraGauge: View {
         var values: [Double] = []
         var value = 0.0
         while value <= maximum + 0.001 {
-            values.append(value)
+            if value > 0 { values.append(value) }
             value += step
         }
         return values

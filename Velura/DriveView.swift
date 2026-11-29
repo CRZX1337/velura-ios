@@ -53,7 +53,7 @@ struct DriveView: View {
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 720
-            let gaugeHeight = min(max(geometry.size.height * (compact ? 0.36 : 0.4), 230), 350)
+            let gaugeHeight = min(max(geometry.size.height * (compact ? 0.34 : 0.38), 220), 330)
 
             ZStack {
                 VeluraAmbientBackdrop(
@@ -187,6 +187,7 @@ struct DriveView: View {
         Rectangle()
             .fill(SpeedometerStyle.foreground.opacity(0.14))
             .frame(width: 1, height: 30)
+            .padding(.horizontal, 6)
     }
 
     private func metric(_ title: String, value: String, unit: String?) -> some View {
@@ -311,7 +312,7 @@ struct DriveView: View {
             .frame(maxWidth: .infinity)
             .frame(minHeight: 46)
             .contentShape(Capsule())
-            .veluraGlassCapsule(tint: SpeedometerStyle.foreground.opacity(0.05), interactive: true)
+            .veluraGlassCapsule(tint: SpeedometerStyle.foreground.opacity(0.08), interactive: true)
             .glassEffectID(id, in: controlsNamespace)
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
@@ -343,7 +344,7 @@ struct DriveView: View {
             .font(.system(size: 12, weight: .regular))
             .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
             .multilineTextAlignment(.center)
-            .padding(.top, 2)
+            .padding(.top, 6)
     }
 
     private func durationText(_ duration: TimeInterval) -> String {
