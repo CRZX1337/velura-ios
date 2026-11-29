@@ -135,7 +135,7 @@ struct DriveView: View {
                 .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
                 .lineLimit(1)
 
-            if model.isSessionActive {
+            if model.isSessionActive && model.isGPSReadingReliable {
                 Rectangle()
                     .fill(SpeedometerStyle.foreground.opacity(0.16))
                     .frame(width: 1, height: 12)
@@ -162,7 +162,7 @@ struct DriveView: View {
         if model.isGPSReadingReliable {
             return "GPS ±\(Int(model.horizontalAccuracy.rounded())) m"
         }
-        if model.isSessionActive { return "Searching for GPS" }
+        if model.isSessionActive { return "Locating…" }
         return "GPS ready"
     }
 

@@ -102,8 +102,8 @@ struct VeluraGauge: View {
                 .shadow(color: tint.opacity(0.32), radius: lineWidth * 0.8)
                 .animation(gaugeAnimation, value: progress)
 
-            ForEach(0...4, id: \.self) { index in
-                label(index: index, center: center, radius: radius, lineWidth: lineWidth)
+            ForEach(labelValues, id: \.self) { value in
+                label(value: value, center: center, radius: radius, lineWidth: lineWidth)
             }
 
             readout(size: size, numberSize: min(size.width * 0.34, 132 * dynamicTypeSize.veluraScaleFactor))
@@ -131,16 +131,35 @@ struct VeluraGauge: View {
         )
     }
 
-    private func label(index: Int, center: CGPoint, radius: CGFloat, lineWidth: CGFloat) -> some View {
-        let angle = Angle.degrees(135 + 67.5 * Double(index))
-        let value = maximum * Double(index) / 4
+    private func label(value: Double, center: CGPoint, radius: CGFloat, lineWidth: CGFloat) -> some View {
+        let fraction = maximum > 0 ? value / maximum : 0
+        let angle = Angle.degrees(135 + 270 * fraction)
         let position = point(center: center, radius: radius - lineWidth * 1.55, angle: angle)
 
         return Text("\(Int(value.rounded()))")
-            .font(.system(size: 10, weight: .medium))
+            .font(.system(size: 11, weight: .medium))
             .monospacedDigit()
-            .foregroundStyle(SpeedometerStyle.secondary.opacity(0.9))
+            .foregroundStyle(SpeedometerStyle.foreground.opacity(0.55))
             .position(position)
+    }
+
+    /// Labels land on values a driver reads at a glance: 0/10/20/30/40/50 rather than
+    /// 0/13/25/38/50. The step is the smallest round increment that divides the range
+    /// into five or six stops.
+    private var labelValues: [Double] {
+        guard maximum > 0 else { return [0] }
+        let candidates: [Double] = [5, 10, 20, 25, 40, 50, 60, 80, 100]
+        let step = candidates.first {
+            $0 >= maximum / 5 && maximum.truncatingRemainder(dividingBy: $0) == 0
+        } ?? maximum / 5
+
+        var values: [Double] = []
+        var value = 0.0
+        while value <= maximum + 0.001 {
+            values.append(value)
+            value += step
+        }
+        return values
     }
 
     // MARK: - Ring
@@ -220,7 +239,7 @@ struct VeluraGauge: View {
                 .minimumScaleFactor(0.55)
 
             Text(unit)
-                .font(.system(size: max(11, numberSize * 0.13), weight: .medium, design: .default))
+                .font(.system(size: max(12, numberSize * 0.15), weight: .medium, design: .default))
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
     }
