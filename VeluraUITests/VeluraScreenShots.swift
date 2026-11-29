@@ -33,11 +33,11 @@ final class VeluraScreenShots: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
 
         // The simulator's TCC grant is applied after install, but a fresh runner can still
-        // surface the system alert. Handle it directly so the tour never captures a dialog.
+        // surface the system alert. Wait for it explicitly: it appears a moment after launch.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for label in ["Allow While Using App", "Allow Once", "Allow"] {
             let button = springboard.buttons[label]
-            if button.waitForExistence(timeout: 3) {
+            if button.waitForExistence(timeout: 8) {
                 button.tap()
                 break
             }
@@ -81,6 +81,17 @@ final class VeluraScreenShots: XCTestCase {
             "Drive did not enter the active state; location authorization is missing."
         )
         capture("10-speed-active-drive")
+
+        // Close the drive so the next test does not start behind a recovery dialog.
+        let finish = app.buttons["Finish"].firstMatch
+        if finish.waitForExistence(timeout: 6) {
+            finish.tap()
+            let confirm = app.buttons["Finish & save"].firstMatch
+            if confirm.waitForExistence(timeout: 6) {
+                confirm.tap()
+                sleep(3)
+            }
+        }
         if tapTab("Drives") { capture("11-drives-with-record") }
     }
 
@@ -107,12 +118,9 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openDriveMode() {
-        let entry = app.buttons["Open Drive Mode cockpit and in-app navigation"].firstMatch
-        let fallback = app.buttons["Drive Mode"].firstMatch
+        let entry = app.buttons["Drive Mode"].firstMatch
         if entry.waitForExistence(timeout: 6) {
             entry.tap()
-        } else if fallback.waitForExistence(timeout: 4) {
-            fallback.tap()
         }
         sleep(3)
     }
