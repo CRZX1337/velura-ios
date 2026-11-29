@@ -95,6 +95,18 @@ enum AppearanceTheme: String, CaseIterable, Identifiable {
     }
 
     var warning: Color { Color(red: 1.0, green: 0.34, blue: 0.31) }
+
+    /// Darker accent for filled buttons. White label text stays legible on these.
+    var deepAccent: Color {
+        switch self {
+        case .midnight: Color(red: 0.07, green: 0.40, blue: 0.53)
+        case .ocean: Color(red: 0.08, green: 0.44, blue: 0.38)
+        case .graphite: Color(red: 0.55, green: 0.36, blue: 0.12)
+        case .forest: Color(red: 0.10, green: 0.42, blue: 0.26)
+        case .ember: Color(red: 0.48, green: 0.26, blue: 0.12)
+        case .aurora: Color(red: 0.30, green: 0.27, blue: 0.62)
+        }
+    }
 }
 
 enum SpeedometerDialStyle: String, CaseIterable, Identifiable {
@@ -327,6 +339,15 @@ final class AppAppearance: ObservableObject {
         case .light: Color(red: 0.72, green: 0.16, blue: 0.13)
         case .dark: Color(red: 1.0, green: 0.36, blue: 0.33)
         case .system: Color(uiColor: .systemRed)
+        }
+    }
+
+    var deepAccent: Color {
+        switch appearanceMode {
+        case .palette: theme.deepAccent
+        case .light: Color(red: 0.06, green: 0.30, blue: 0.60)
+        case .dark: Color(red: 0.10, green: 0.42, blue: 0.72)
+        case .system: Color(uiColor: .systemBlue)
         }
     }
 }

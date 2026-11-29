@@ -9,6 +9,7 @@ enum SpeedometerStyle {
     static var accentForeground: Color { AppAppearance.shared.accentForeground }
     static var mint: Color { AppAppearance.shared.mint }
     static var warning: Color { AppAppearance.shared.warning }
+    static var deepAccent: Color { AppAppearance.shared.deepAccent }
 }
 
 private enum MainTab: Hashable {
@@ -299,12 +300,12 @@ struct ContentView: View {
             }
 
             Section("Display") {
-                Toggle("GPS status", isOn: $showsGPSStatus)
+                Toggle("Show GPS status", isOn: $showsGPSStatus)
 
                 NavigationLink {
                     rangeSettingsPage
                 } label: {
-                    LabeledContent("Dial range", value: "0–\(Int(rangeMaximum)) \(unit)")
+                    LabeledContent("Dial range", value: "0–\(Int(displayedRangeMaximum.rounded())) \(unit)")
                 }
 
                 NavigationLink {
@@ -322,7 +323,8 @@ struct ContentView: View {
             } header: {
                 Text("About")
             } footer: {
-                Text("Location is used only while a drive is active. Speed is calculated from GPS and is an estimate.")
+                Text("GPS status shows signal accuracy on the Drive screen. Speed is estimated from GPS.")
+                    .foregroundStyle(SpeedometerStyle.secondary.opacity(0.9))
             }
         }
         .scrollContentBackground(.hidden)
@@ -392,6 +394,10 @@ struct ContentView: View {
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
         .scrollEdgeEffectStyle(.soft, for: .top)
+    }
+
+    private var displayedRangeMaximum: Double {
+        usesMiles ? rangeMaximum * 0.621371 : rangeMaximum
     }
 
     private var appVersion: String {

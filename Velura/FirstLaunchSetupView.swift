@@ -137,11 +137,12 @@ struct FirstLaunchSetupView: View {
             } label: {
                 Text("Continue")
                     .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 54)
             }
             .buttonStyle(.glassProminent)
-            .tint(SpeedometerStyle.accent)
+            .tint(SpeedometerStyle.deepAccent)
             .padding(.top, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -185,12 +186,12 @@ struct FirstLaunchSetupView: View {
                 Button(action: handlePrimaryAction) {
                     Text(primaryTitle)
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(SpeedometerStyle.accentForeground)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 54)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(SpeedometerStyle.accent)
+                .tint(SpeedometerStyle.deepAccent)
                 .accessibilityHint(primaryHint)
 
                 Button(action: onContinue) {
