@@ -108,6 +108,18 @@ struct VeluraGauge: View {
                 .shadow(color: tint.opacity(0.32), radius: lineWidth * 0.8)
                 .animation(gaugeAnimation, value: progress)
 
+            Circle()
+                .fill(tint)
+                .frame(width: lineWidth * 1.05, height: lineWidth * 1.05)
+                .position(point(
+                    center: center,
+                    radius: radius,
+                    angle: .degrees(135 + 270 * (appeared ? progress : 0))
+                ))
+                .shadow(color: tint.opacity(0.5), radius: lineWidth * 0.9)
+                .opacity(progress > 0 ? 1 : 0)
+                .animation(gaugeAnimation, value: progress)
+
             ForEach(labelValues, id: \.self) { value in
                 label(value: value, center: center, radius: radius, lineWidth: lineWidth)
             }
@@ -199,6 +211,18 @@ struct VeluraGauge: View {
                 .frame(width: radius * 2, height: radius * 2)
                 .position(center)
                 .shadow(color: tint.opacity(0.3), radius: lineWidth)
+                .animation(gaugeAnimation, value: progress)
+
+            Circle()
+                .fill(tint)
+                .frame(width: lineWidth * 1.05, height: lineWidth * 1.05)
+                .position(point(
+                    center: center,
+                    radius: radius,
+                    angle: .degrees(-90 + 360 * (appeared ? progress : 0))
+                ))
+                .shadow(color: tint.opacity(0.5), radius: lineWidth * 0.9)
+                .opacity(progress > 0 ? 1 : 0)
                 .animation(gaugeAnimation, value: progress)
 
             readout(size: size, numberSize: min(size.width * 0.3, 120 * dynamicTypeSize.veluraScaleFactor))
