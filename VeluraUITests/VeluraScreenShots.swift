@@ -24,6 +24,7 @@ final class VeluraScreenShots: XCTestCase {
         app = XCUIApplication()
         // Volatile defaults so the harness always lands on the dashboards.
         app.launchArguments = [
+            "-uiTesting",
             "-speedometer.firstLaunchSetup.completed", "YES",
             "-speedometer.keepScreenAwake", "NO",
             "-speedometer.appearance.mode", "palette",
@@ -33,13 +34,16 @@ final class VeluraScreenShots: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
 
         // The simulator's TCC grant is applied after install, but a fresh runner can still
-        // surface the system alert. Wait for it explicitly: it appears a moment after launch.
+        // surface the system alert. Wait once for the alert, then answer it.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for label in ["Allow While Using App", "Allow Once", "Allow"] {
-            let button = springboard.buttons[label]
-            if button.waitForExistence(timeout: 8) {
-                button.tap()
-                break
+        let alert = springboard.alerts.firstMatch
+        if alert.waitForExistence(timeout: 8) {
+            for label in ["Allow While Using App", "Allow Once", "Allow"] {
+                let button = alert.buttons[label]
+                if button.exists {
+                    button.tap()
+                    break
+                }
             }
         }
 
@@ -48,6 +52,10 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     func testCaptureAllScreens() throws {
+        XCTAssertTrue(
+            app.buttons["Start drive"].firstMatch.waitForExistence(timeout: 10),
+            "Tour did not land on the Drive screen (onboarding still visible)."
+        )
         capture("01-speed")
         openDriveMode()
         capture("02-drive-mode")

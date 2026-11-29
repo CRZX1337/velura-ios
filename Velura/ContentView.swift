@@ -56,9 +56,13 @@ struct ContentView: View {
         return (20.0 * conversion)...(240.0 * conversion)
     }
 
+    private var isSetupComplete: Bool {
+        hasCompletedFirstLaunchSetup || ProcessInfo.processInfo.arguments.contains("-uiTesting")
+    }
+
     var body: some View {
         Group {
-            if hasCompletedFirstLaunchSetup {
+            if isSetupComplete {
                 mainTabInterface
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .trailing)))
             } else {
