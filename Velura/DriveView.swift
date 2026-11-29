@@ -193,7 +193,7 @@ struct DriveView: View {
     private func metric(_ title: String, value: String, unit: String?) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
 
@@ -306,11 +306,11 @@ struct DriveView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(SpeedometerStyle.foreground.opacity(0.9))
+            .foregroundStyle(SpeedometerStyle.foreground)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 46)
             .contentShape(Capsule())
-            .veluraGlassCapsule(tint: SpeedometerStyle.foreground.opacity(0.08), interactive: true)
+            .veluraGlassCapsule(tint: SpeedometerStyle.foreground.opacity(0.12), interactive: true)
             .glassEffectID(id, in: controlsNamespace)
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
@@ -332,7 +332,7 @@ struct DriveView: View {
     private var safetyNote: some View {
         Text("GPS speed is an estimate. Drive safely.")
             .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(SpeedometerStyle.secondary.opacity(0.95))
+            .foregroundStyle(SpeedometerStyle.secondary)
             .multilineTextAlignment(.center)
             .padding(.top, 6)
     }

@@ -85,7 +85,7 @@ struct VeluraGauge: View {
 
             arcPath(center: center, radius: radius, fraction: 1)
                 .stroke(
-                    SpeedometerStyle.foreground.opacity(0.22),
+                    SpeedometerStyle.foreground.opacity(0.30),
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
 
@@ -126,7 +126,7 @@ struct VeluraGauge: View {
             path.addLine(to: inner)
         }
         .stroke(
-            SpeedometerStyle.foreground.opacity(isMajor ? 0.5 : 0.26),
+            SpeedometerStyle.foreground.opacity(isMajor ? 0.7 : 0.40),
             style: StrokeStyle(lineWidth: 1, lineCap: .round)
         )
     }
@@ -139,7 +139,7 @@ struct VeluraGauge: View {
         return Text("\(Int(value.rounded()))")
             .font(.system(size: 12, weight: .medium))
             .monospacedDigit()
-            .foregroundStyle(SpeedometerStyle.foreground.opacity(0.6))
+            .foregroundStyle(SpeedometerStyle.foreground.opacity(0.72))
             .position(position)
     }
 
@@ -171,7 +171,7 @@ struct VeluraGauge: View {
 
         return ZStack {
             Circle()
-                .stroke(SpeedometerStyle.foreground.opacity(0.22), lineWidth: lineWidth)
+                .stroke(SpeedometerStyle.foreground.opacity(0.30), lineWidth: lineWidth)
                 .frame(width: radius * 2, height: radius * 2)
                 .position(center)
 
