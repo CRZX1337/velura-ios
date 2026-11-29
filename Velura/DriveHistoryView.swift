@@ -29,6 +29,7 @@ struct DriveHistoryView: View {
     @State private var isSearchPresented = false
     @State private var showingInsights = false
     @Namespace private var filterSelectionNamespace
+    @Namespace private var historyZoomNamespace
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
 
     private var distanceUnit: String { usesMiles ? "mi" : "km" }
@@ -177,8 +178,10 @@ struct DriveHistoryView: View {
                                                 destination: DriveDetailView(
                                                     drive: drive,
                                                     onDeleteRoute: { store.deleteRoute(for: drive.id) },
-                                                    onDelete: { store.delete(drive.id) }
+                                                    onDelete: { store.delete(drive.id) },
+                                                    transitionNamespace: historyZoomNamespace
                                                 ),
+                                                transitionNamespace: historyZoomNamespace,
                                                 compact: compactLayout
                                             )
                                             .transition(VeluraMotion.transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)), removal: .opacity), reduceMotion: reduceMotion))
@@ -478,6 +481,7 @@ private struct DriveHistoryRow: View {
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
     let drive: DriveRecord
     let destination: DriveDetailView
+    let transitionNamespace: Namespace.ID
     let compact: Bool
 
     private var displayedDistance: Double { usesMiles ? drive.distanceKm * 0.621371 : drive.distanceKm }
@@ -540,6 +544,7 @@ private struct DriveHistoryRow: View {
     private var routePreview: some View {
         DriveRoutePreview(routeCoordinates: drive.routeCoordinates)
             .frame(width: 68, height: 56)
+            .matchedTransitionSource(id: drive.id, in: transitionNamespace)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -686,6 +691,7 @@ private struct DriveDetailView: View {
     let drive: DriveRecord
     let onDeleteRoute: () -> Void
     let onDelete: () -> Void
+    let transitionNamespace: Namespace.ID
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -697,10 +703,11 @@ private struct DriveDetailView: View {
     @State private var showingExportError = false
     @State private var exportErrorMessage = ""
 
-    init(drive: DriveRecord, onDeleteRoute: @escaping () -> Void, onDelete: @escaping () -> Void) {
+    init(drive: DriveRecord, onDeleteRoute: @escaping () -> Void, onDelete: @escaping () -> Void, transitionNamespace: Namespace.ID) {
         self.drive = drive
         self.onDeleteRoute = onDeleteRoute
         self.onDelete = onDelete
+        self.transitionNamespace = transitionNamespace
         _routeCoordinates = State(initialValue: drive.routeCoordinates)
     }
 
@@ -831,6 +838,7 @@ private struct DriveDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .preferredColorScheme(appearance.preferredColorScheme)
+        .navigationTransition(.zoom(sourceID: drive.id, in: transitionNamespace))
         .navigationDestination(isPresented: $showingRoute) {
             DriveRouteView(
                 drive: driveWithCurrentRoute,
@@ -870,8 +878,8 @@ private struct DriveDetailView: View {
     private func detailMetric(title: String, value: String) -> some View {
         VStack(spacing: 7) {
             Text(title)
-                .modifier(AdaptiveFont(size: 8, weight: .bold))
-                .tracking(0.8)
+                .modifier(AdaptiveFont(size: 10, weight: .semibold))
+                .tracking(0.6)
                 .foregroundStyle(SpeedometerStyle.secondary)
             Text(value)
                 .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
