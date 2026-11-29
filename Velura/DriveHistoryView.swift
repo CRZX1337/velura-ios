@@ -146,7 +146,7 @@ struct DriveHistoryView: View {
 
                         if store.isLoading {
                             ProgressView("Loading saved drives")
-                                .modifier(AdaptiveFont(size: 14, weight: .medium, design: .rounded))
+                                .modifier(AdaptiveFont(size: 14, weight: .medium))
                                 .foregroundStyle(SpeedometerStyle.secondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 42)
@@ -166,7 +166,7 @@ struct DriveHistoryView: View {
                                 ForEach(dayGroups) { group in
                                     VStack(alignment: .leading, spacing: 6) {
                                         Text(group.title)
-                                            .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                                            .modifier(AdaptiveFont(size: 12, weight: .semibold))
                                             .tracking(1.3)
                                             .foregroundStyle(SpeedometerStyle.secondary)
                                             .padding(.top, 3)
@@ -281,17 +281,17 @@ struct DriveHistoryView: View {
                 .modifier(AdaptiveFont(size: 27, weight: .light))
                 .foregroundStyle(SpeedometerStyle.accent)
             Text("No matching drives")
-                .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 17, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.foreground)
             Text("Try another date, distance, duration or top speed.")
-                .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
             Button {
                 withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) { searchText = "" }
             } label: {
                 Label("Clear search", systemImage: "xmark.circle")
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.accent)
                     .padding(.horizontal, 15)
                     .padding(.vertical, 10)
@@ -312,17 +312,17 @@ struct DriveHistoryView: View {
                 .modifier(AdaptiveFont(size: 27, weight: .light))
                 .foregroundStyle(SpeedometerStyle.accent)
             Text(filter == .thisWeek ? "No drives this week" : "No drives this month")
-                .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 17, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.foreground)
             Text("Change the time filter to see other saved drives.")
-                .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
             Button {
                 withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) { filter = .all }
             } label: {
                 Label("Show all drives", systemImage: "clock.arrow.circlepath")
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.accent)
                     .padding(.horizontal, 15)
                     .padding(.vertical, 10)
@@ -346,7 +346,7 @@ struct DriveHistoryView: View {
 
         return VStack(alignment: .leading, spacing: 17) {
             Text(summaryTitle)
-                .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .semibold))
                 .tracking(1.25)
                 .foregroundStyle(SpeedometerStyle.secondary)
 
@@ -384,12 +384,12 @@ struct DriveHistoryView: View {
     private func summaryMetric(value: String, caption: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(value)
-                .modifier(AdaptiveFont(size: 23, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 23, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.numericText())
             Text(caption)
-                .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -426,7 +426,7 @@ struct DriveHistoryView: View {
             withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) { filter = option }
         } label: {
             Text(option.rawValue)
-                .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 13, weight: .semibold))
                 .foregroundStyle(isSelected ? SpeedometerStyle.accentForeground : SpeedometerStyle.secondary)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 44)
@@ -453,10 +453,10 @@ struct DriveHistoryView: View {
                 .modifier(AdaptiveFont(size: 28, weight: .light))
                 .foregroundStyle(SpeedometerStyle.accent)
             Text("No drives yet")
-                .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 17, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.foreground)
             Text("Completed drives will appear here.")
-                .modifier(AdaptiveFont(size: 13, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 13, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -494,7 +494,7 @@ private struct DriveHistoryRow: View {
                         }
                         HStack {
                             Text("Top speed")
-                                .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                                .modifier(AdaptiveFont(size: 12, weight: .medium))
                                 .foregroundStyle(SpeedometerStyle.secondary)
                             Spacer()
                             topSpeed
@@ -510,7 +510,7 @@ private struct DriveHistoryRow: View {
                         Spacer(minLength: 5)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Top")
-                                .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                                .modifier(AdaptiveFont(size: 11, weight: .medium))
                                 .foregroundStyle(SpeedometerStyle.secondary)
                             topSpeed
                         }
@@ -543,21 +543,21 @@ private struct DriveHistoryRow: View {
 
     private var driveTime: some View {
         Text(drive.date.formatted(date: .omitted, time: .shortened))
-            .modifier(AdaptiveFont(size: 16, weight: .semibold, design: .rounded))
+            .modifier(AdaptiveFont(size: 16, weight: .semibold))
             .foregroundStyle(SpeedometerStyle.foreground)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private var driveDistance: some View {
         Text("\(String(format: "%.1f", displayedDistance)) \(distanceUnit) · \(rowDuration(drive.duration))")
-            .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+            .modifier(AdaptiveFont(size: 12, weight: .medium))
             .foregroundStyle(SpeedometerStyle.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private var topSpeed: some View {
         Text("\(Int(displayedTopSpeed.rounded())) \(speedUnit)")
-            .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 14, weight: .semibold).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.foreground)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -633,7 +633,7 @@ private struct DriveRoutePreview: View {
                     Image(systemName: "map")
                         .modifier(AdaptiveFont(size: 17, weight: .light))
                     Text("No route")
-                        .modifier(AdaptiveFont(size: 8, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 8, weight: .medium))
                 }
                 .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -721,7 +721,7 @@ private struct DriveDetailView: View {
                             .modifier(AdaptiveFont(size: 20, weight: .medium))
                             .foregroundStyle(SpeedometerStyle.accent)
                         Text(drive.date.formatted(date: .complete, time: .shortened))
-                            .modifier(AdaptiveFont(size: 14, weight: .medium, design: .rounded))
+                            .modifier(AdaptiveFont(size: 14, weight: .medium))
                             .foregroundStyle(SpeedometerStyle.secondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -757,7 +757,7 @@ private struct DriveDetailView: View {
                                 showingRoute = true
                             } label: {
                                 Label("View route", systemImage: "map.fill")
-                                    .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                                    .modifier(AdaptiveFont(size: 14, weight: .semibold))
                                     .foregroundStyle(SpeedometerStyle.accent)
                                     .frame(maxWidth: .infinity)
                                     .frame(minHeight: 50)
@@ -776,7 +776,7 @@ private struct DriveDetailView: View {
                                     exportGPX()
                                 } label: {
                                     Label("Export GPX", systemImage: "square.and.arrow.up")
-                                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                                        .modifier(AdaptiveFont(size: 14, weight: .semibold))
                                         .foregroundStyle(SpeedometerStyle.foreground)
                                         .frame(maxWidth: .infinity)
                                         .frame(minHeight: 50)
@@ -792,7 +792,7 @@ private struct DriveDetailView: View {
                                 showingDeleteConfirmation = true
                             } label: {
                                 Label("Delete drive", systemImage: "trash")
-                                    .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                                    .modifier(AdaptiveFont(size: 14, weight: .semibold))
                                     .foregroundStyle(SpeedometerStyle.warning)
                                     .frame(maxWidth: .infinity)
                                     .frame(minHeight: 50)
@@ -864,11 +864,11 @@ private struct DriveDetailView: View {
     private func detailMetric(title: String, value: String) -> some View {
         VStack(spacing: 7) {
             Text(title)
-                .modifier(AdaptiveFont(size: 8, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 8, weight: .bold))
                 .tracking(0.8)
                 .foregroundStyle(SpeedometerStyle.secondary)
             Text(value)
-                .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .fixedSize(horizontal: false, vertical: true)
         }

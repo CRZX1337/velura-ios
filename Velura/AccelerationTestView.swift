@@ -66,10 +66,10 @@ struct AccelerationTestView: View {
     private var header: some View {
         VStack(spacing: 7) {
             Text("Acceleration test")
-                .modifier(AdaptiveFont(size: 21, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 21, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.foreground)
             Text("Measure your launch")
-                .modifier(AdaptiveFont(size: 14, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 14, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -126,7 +126,7 @@ struct AccelerationTestView: View {
     private func targetButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                 .foregroundStyle(isSelected ? SpeedometerStyle.accentForeground : SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -150,7 +150,7 @@ struct AccelerationTestView: View {
 
     private var customTargetValue: some View {
         Text("\(target) \(speedUnit)")
-            .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 12, weight: .semibold).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.accent)
             .contentTransition(.numericText())
     }
@@ -161,7 +161,7 @@ struct AccelerationTestView: View {
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("CUSTOM TARGET")
-                            .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 10, weight: .bold))
                             .tracking(1.1)
                             .foregroundStyle(SpeedometerStyle.secondary)
                         customTargetValue
@@ -169,7 +169,7 @@ struct AccelerationTestView: View {
                 } else {
                     HStack {
                         Text("CUSTOM TARGET")
-                            .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 10, weight: .bold))
                             .tracking(1.1)
                             .foregroundStyle(SpeedometerStyle.secondary)
                         Spacer()
@@ -191,7 +191,7 @@ struct AccelerationTestView: View {
                 Spacer()
                 Text("\(Int((240 * unitConversion).rounded())) \(speedUnit)")
             }
-            .modifier(AdaptiveFont(size: 9, weight: .medium, design: .rounded))
+            .modifier(AdaptiveFont(size: 9, weight: .medium))
             .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
         }
         .padding(.horizontal, 15)
@@ -203,7 +203,7 @@ struct AccelerationTestView: View {
     private func resultCard(isCompact: Bool) -> some View {
         VStack(spacing: 17) {
             Text(stateTitle)
-                .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 17, weight: .semibold))
                 .tracking(2.2)
                 .foregroundStyle(model.accelerationState == .completed && model.isNewAccelerationBest ? SpeedometerStyle.mint : SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
@@ -217,25 +217,25 @@ struct AccelerationTestView: View {
                     if isCompact {
                         VStack(spacing: -4) {
                             Text(time)
-                                .modifier(AdaptiveFont(size: 75, weight: .light, design: .rounded).monospacedDigit())
+                                .modifier(AdaptiveFont(size: 75, weight: .light).monospacedDigit())
                                 .foregroundStyle(color)
                                 .contentTransition(.numericText())
                                 .minimumScaleFactor(0.65)
                                 .lineLimit(1)
                             Text("s")
-                                .modifier(AdaptiveFont(size: 43, weight: .medium, design: .rounded))
+                                .modifier(AdaptiveFont(size: 43, weight: .medium))
                                 .foregroundStyle(color)
                         }
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(time)
-                                .modifier(AdaptiveFont(size: 75, weight: .light, design: .rounded).monospacedDigit())
+                                .modifier(AdaptiveFont(size: 75, weight: .light).monospacedDigit())
                                 .foregroundStyle(color)
                                 .contentTransition(.numericText())
                                 .minimumScaleFactor(0.65)
                                 .lineLimit(1)
                             Text("s")
-                                .modifier(AdaptiveFont(size: 43, weight: .medium, design: .rounded))
+                                .modifier(AdaptiveFont(size: 43, weight: .medium))
                                 .foregroundStyle(color)
                         }
                     }
@@ -250,7 +250,7 @@ struct AccelerationTestView: View {
             }
 
             Text(stateDetail)
-                .modifier(AdaptiveFont(size: 14, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 14, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -295,11 +295,11 @@ struct AccelerationTestView: View {
     private var bestTimeValue: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("BEST")
-                .modifier(AdaptiveFont(size: 11, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(1.1)
                 .foregroundStyle(SpeedometerStyle.secondary)
             Text(model.bestAccelerationTime.map(accelerationTimeText) ?? "—")
-                .modifier(AdaptiveFont(size: 27, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 27, weight: .semibold).monospacedDigit())
                 .foregroundStyle(model.isNewAccelerationBest ? SpeedometerStyle.mint : SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .fixedSize(horizontal: false, vertical: true)
@@ -308,7 +308,7 @@ struct AccelerationTestView: View {
 
     private var newBestBadge: some View {
         Label("NEW BEST", systemImage: "sparkle")
-            .modifier(AdaptiveFont(size: 9, weight: .bold, design: .rounded))
+            .modifier(AdaptiveFont(size: 9, weight: .bold))
             .tracking(0.6)
             .foregroundStyle(SpeedometerStyle.mint)
             .padding(.horizontal, 10)
@@ -330,7 +330,7 @@ struct AccelerationTestView: View {
                         .modifier(AdaptiveFont(size: 16, weight: .bold))
                         .contentTransition(.symbolEffect(.replace))
                     Text(model.accelerationPrimaryActionTitle)
-                        .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 17, weight: .semibold))
                         .contentTransition(.opacity)
                 }
                 .frame(maxWidth: .infinity)
@@ -347,7 +347,7 @@ struct AccelerationTestView: View {
                 }
             } label: {
                 Text("Reset")
-                    .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 15, weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 50)
             }
@@ -364,12 +364,12 @@ struct AccelerationTestView: View {
                     .modifier(AdaptiveFont(size: 13, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.accent)
                 Text("RECENT RUNS")
-                    .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 10, weight: .bold))
                     .tracking(1.2)
                     .foregroundStyle(SpeedometerStyle.secondary)
                 Spacer()
                 Text("\(model.accelerationAttempts.count)")
-                    .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
 
@@ -378,20 +378,20 @@ struct AccelerationTestView: View {
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("0–\(displayedTarget(group.targetKmh)) \(speedUnit)")
-                                .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                                .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.foreground)
                             Text("BEST · \(group.bestTime.map(accelerationTimeText) ?? "—")")
-                                .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                                .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.mint)
                         }
                     } else {
                         HStack {
                             Text("0–\(displayedTarget(group.targetKmh)) \(speedUnit)")
-                                .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                                .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.foreground)
                             Spacer()
                             Text(group.bestTime.map(accelerationTimeText) ?? "—")
-                                .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                                .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.mint)
                         }
                     }
@@ -428,11 +428,11 @@ struct AccelerationTestView: View {
     private func attemptDetails(_ attempt: AccelerationAttempt) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(attempt.date.formatted(date: .abbreviated, time: .shortened))
-                .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 11, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.foreground.opacity(0.84))
                 .fixedSize(horizontal: false, vertical: true)
             Text(accelerationTimeText(attempt.duration))
-                .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 10, weight: .medium).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
     }

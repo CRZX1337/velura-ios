@@ -27,8 +27,7 @@ final class VeluraScreenShots: XCTestCase {
             "-uiTesting",
             "-speedometer.firstLaunchSetup.completed", "YES",
             "-speedometer.keepScreenAwake", "NO",
-            "-speedometer.appearance.mode", "palette",
-            "-speedometer.appearance.theme", "midnight",
+            "-speedometer.appearance.mode", "system",
         ]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))

@@ -158,7 +158,7 @@ struct SpeedDashboardView: View {
 
     private var brandTitle: some View {
         Text("VELURA")
-            .modifier(AdaptiveFont(size: 14, weight: .bold, design: .rounded))
+            .modifier(AdaptiveFont(size: 14, weight: .bold))
             .tracking(5)
             .foregroundStyle(SpeedometerStyle.foreground.opacity(0.88))
             .accessibilityAddTraits(.isHeader)
@@ -187,12 +187,12 @@ struct SpeedDashboardView: View {
                             .frame(width: 10, height: 10)
                             .shadow(color: (model.isGPSReadingReliable ? SpeedometerStyle.mint : Color.orange).opacity(0.5), radius: 5)
                         Text(model.gpsStatusTitle)
-                            .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 12, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(gpsDetail)
-                        .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 12, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .padding(.leading, 20)
                         .fixedSize(horizontal: false, vertical: true)
@@ -205,7 +205,7 @@ struct SpeedDashboardView: View {
                         .shadow(color: (model.isGPSReadingReliable ? SpeedometerStyle.mint : Color.orange).opacity(0.5), radius: 5)
 
                     Text(model.gpsStatusTitle)
-                        .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 12, weight: .semibold))
                         .tracking(0.35)
                         .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
                         .lineLimit(1)
@@ -216,7 +216,7 @@ struct SpeedDashboardView: View {
                         .frame(width: 1, height: 19)
 
                     Text(gpsDetail)
-                        .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 12, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.72)
@@ -290,14 +290,14 @@ struct SpeedDashboardView: View {
     private func metric(title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title)
-                .modifier(AdaptiveFont(size: 9, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 9, weight: .bold))
                 .tracking(0.9)
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
 
             Text(value)
-                .modifier(AdaptiveFont(size: 19, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 19, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .fixedSize(horizontal: false, vertical: true)
@@ -327,7 +327,7 @@ struct SpeedDashboardView: View {
                         .contentTransition(.symbolEffect(.replace))
 
                     Text(primaryActionTitle)
-                        .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 17, weight: .semibold))
                         .contentTransition(.opacity)
                 }
                 .frame(maxWidth: .infinity)
@@ -341,7 +341,7 @@ struct SpeedDashboardView: View {
             if model.hasUnfinishedSession && !model.isDriveStorageLoading {
                 Button(action: onOpenActiveRoute) {
                     Label("View live route", systemImage: "map")
-                        .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 15, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 50)
                 }
@@ -358,7 +358,7 @@ struct SpeedDashboardView: View {
                     }
                 } label: {
                     Text(model.isFinishingSession ? "Saving…" : "Finish drive")
-                        .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 15, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 50)
                 }
@@ -373,10 +373,10 @@ struct SpeedDashboardView: View {
                     Image(systemName: "steeringwheel")
                         .modifier(AdaptiveFont(size: 15, weight: .semibold))
                     Text("Drive Mode")
-                        .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 15, weight: .semibold))
                     Spacer()
                     Text("Cockpit & Nav")
-                        .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                     Image(systemName: "chevron.right")
                         .modifier(AdaptiveFont(size: 12, weight: .semibold))
@@ -403,7 +403,7 @@ struct SpeedDashboardView: View {
 
     private var safetyNote: some View {
         Text("GPS SPEED IS AN ESTIMATE. DRIVE SAFELY.")
-            .modifier(AdaptiveFont(size: 9, weight: .semibold, design: .rounded))
+            .modifier(AdaptiveFont(size: 9, weight: .semibold))
             .tracking(1.25)
             .foregroundStyle(SpeedometerStyle.secondary.opacity(0.62))
             .padding(.top, 1)

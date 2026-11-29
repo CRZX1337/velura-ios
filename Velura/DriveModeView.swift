@@ -322,7 +322,7 @@ struct DriveModeView: View {
                             .modifier(AdaptiveFont(size: 12, weight: .semibold))
                         if !dynamicTypeSize.isAccessibilitySize {
                             Text(layout.title)
-                                .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                                .modifier(AdaptiveFont(size: 12, weight: .semibold))
                                 .lineLimit(1)
                         }
                     }
@@ -354,7 +354,7 @@ struct DriveModeView: View {
                 .frame(width: 8, height: 8)
                 .shadow(color: driveStateColor.opacity(0.55), radius: 4)
             Text(model.driveState.badgeTitle)
-                .modifier(AdaptiveFont(size: 11, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(0.8)
                 .foregroundStyle(SpeedometerStyle.foreground)
         }
@@ -379,7 +379,7 @@ struct DriveModeView: View {
                 .fill(model.isGPSReadingReliable ? SpeedometerStyle.mint : Color.orange)
                 .frame(width: 8, height: 8)
             Text(gpsShortLabel)
-                .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .lineLimit(1)
         }
@@ -537,13 +537,13 @@ struct DriveModeView: View {
                         .frame(width: 9, height: 9)
                         .shadow(color: driveStateColor.opacity(0.6), radius: 5)
                     Text(model.driveState.badgeTitle)
-                        .modifier(AdaptiveFont(size: 11, weight: .bold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .bold))
                         .tracking(1.1)
                         .foregroundStyle(SpeedometerStyle.secondary)
                 }
                 Spacer()
                 Text(model.gpsStatusTitle)
-                    .modifier(AdaptiveFont(size: 10, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 10, weight: .semibold))
                     .foregroundStyle(model.isGPSReadingReliable ? SpeedometerStyle.mint : SpeedometerStyle.secondary)
             }
 
@@ -551,13 +551,13 @@ struct DriveModeView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("\(Int(displayedSpeed.rounded()))")
-                    .font(.system(size: isLandscape ? 88 : 96, weight: .light, design: .rounded).monospacedDigit())
+                    .font(.system(size: isLandscape ? 88 : 96, weight: .light).monospacedDigit())
                     .foregroundStyle(model.isOverspeedWarningActive ? SpeedometerStyle.warning : SpeedometerStyle.foreground)
                     .contentTransition(.numericText())
                     .minimumScaleFactor(0.55)
                     .lineLimit(1)
                 Text(speedUnit)
-                    .modifier(AdaptiveFont(size: 22, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 22, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -581,7 +581,7 @@ struct DriveModeView: View {
                 Spacer()
                 Text("Range \(Int(rangeMaximum)) \(speedUnit)")
             }
-            .modifier(AdaptiveFont(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 10, weight: .semibold).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.secondary)
         }
         .padding(isLandscape ? 18 : 22)
@@ -662,17 +662,17 @@ struct DriveModeView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text("\(Int(displayedSpeed.rounded()))")
-                            .font(.system(size: isLandscape ? 54 : 60, weight: .bold, design: .rounded).monospacedDigit())
+                            .font(.system(size: isLandscape ? 54 : 60, weight: .bold).monospacedDigit())
                             .foregroundStyle(model.isOverspeedWarningActive ? SpeedometerStyle.warning : SpeedometerStyle.foreground)
                             .contentTransition(.numericText())
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         Text(speedUnit)
-                            .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 15, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.secondary)
                     }
                     Text("AVG \(Int(avgSpeed.rounded())) · MAX \(Int(displayedTopSpeed.rounded()))")
-                        .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                        .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                         .foregroundStyle(SpeedometerStyle.secondary)
                 }
                 .padding(.horizontal, 16)
@@ -753,16 +753,16 @@ struct DriveModeView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(guidance.currentInstruction)
-                    .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 14, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.foreground)
                     .lineLimit(2)
                 if guidance.hasArrived {
                     Text(guidance.destinationName)
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.mint)
                 } else {
                     Text("\(NavigationManeuverHelper.formattedDistance(guidance.distanceToNextManeuverMeters, usesMiles: usesMiles)) · \(NavigationManeuverHelper.formattedDistance(guidance.remainingDistanceMeters, usesMiles: usesMiles)) left · \(NavigationManeuverHelper.formattedETA(guidance.expectedTravelTime))")
-                        .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                        .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                 }
@@ -894,43 +894,43 @@ struct DriveModeView: View {
                 switch media.availability {
                 case .ready:
                     Text(media.nowPlaying?.title ?? media.source.title)
-                        .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                         .lineLimit(1)
                     Text(media.spotifyStatusMessage ?? media.nowPlaying?.artist ?? media.source.title)
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                 case .authorizationRequired:
                     Text("Apple Music")
-                        .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text("Tap Connect to control playback")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                 case .denied:
                     Text("Music access is off")
-                        .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text("Enable Media & Apple Music in Settings")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                 case .spotifySetupNeeded:
                     Text("Spotify")
-                        .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text(media.spotifyStatusMessage ?? "Connect Spotify for live controls")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                 case .empty:
                     Text("Nothing playing")
-                        .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text("Start playback in \(media.source.title)")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                 }
@@ -958,7 +958,7 @@ struct DriveModeView: View {
                 Button("Connect") {
                     media.requestAppleMusicAuthorization()
                 }
-                .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.accentForeground)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
@@ -969,7 +969,7 @@ struct DriveModeView: View {
                         openURL(url)
                     }
                 }
-                .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.accent)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 36)
@@ -984,7 +984,7 @@ struct DriveModeView: View {
                             media.connectSpotify()
                         }
                     }
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
                     .foregroundStyle(.black)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 36)
@@ -1007,7 +1007,7 @@ struct DriveModeView: View {
                     Button("Open") {
                         media.openSpotifyApp()
                     }
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
                     .foregroundStyle(mediaSourceColor)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 36)
@@ -1056,7 +1056,7 @@ struct DriveModeView: View {
                             .foregroundStyle(SpeedometerStyle.accent)
                             .contentTransition(.symbolEffect(.replace))
                         Text(model.isSessionActive ? "Pause" : (model.hasUnfinishedSession ? "Resume" : "Start drive"))
-                            .modifier(AdaptiveFont(size: 16, weight: .semibold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 16, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.foreground)
                     }
                     .frame(maxWidth: .infinity)
@@ -1076,7 +1076,7 @@ struct DriveModeView: View {
                         showingEndConfirmation = true
                     } label: {
                         Label("Finish", systemImage: "stop.fill")
-                            .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 15, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.warning)
                             .padding(.horizontal, 20)
                             .frame(minHeight: isLandscape ? 50 : 56)
@@ -1105,7 +1105,7 @@ struct DriveModeView: View {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(SpeedometerStyle.secondary)
                     TextField("Search address, place or city", text: $navigation.searchQuery)
-                        .modifier(AdaptiveFont(size: 15, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 15, weight: .medium))
                         .submitLabel(.search)
                         .onSubmit {
                             navigation.search(near: model.currentCoordinate())
@@ -1116,7 +1116,7 @@ struct DriveModeView: View {
                         Button("Search") {
                             navigation.search(near: model.currentCoordinate())
                         }
-                        .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.accent)
                     }
                 }
@@ -1126,7 +1126,7 @@ struct DriveModeView: View {
 
                 if let error = navigation.errorMessage {
                     Text(error)
-                        .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 12, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.warning)
                 }
 
@@ -1143,12 +1143,12 @@ struct DriveModeView: View {
                                             .foregroundStyle(SpeedometerStyle.mint)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(item.name)
-                                                .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                                                .modifier(AdaptiveFont(size: 14, weight: .semibold))
                                                 .foregroundStyle(SpeedometerStyle.foreground)
                                                 .lineLimit(1)
                                             if !item.subtitle.isEmpty {
                                                 Text(item.subtitle)
-                                                    .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                                                    .modifier(AdaptiveFont(size: 11, weight: .medium))
                                                     .foregroundStyle(SpeedometerStyle.secondary)
                                                     .lineLimit(1)
                                             }
@@ -1168,7 +1168,7 @@ struct DriveModeView: View {
                     }
                 } else {
                     Text("Search any destination to calculate a driving route directly inside Velura with live Apple Maps routing, maneuver instructions, and ETA.")
-                        .modifier(AdaptiveFont(size: 13, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 13, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                     Spacer()
                 }
@@ -1180,7 +1180,7 @@ struct DriveModeView: View {
                     openAppleMaps(destination: query)
                 } label: {
                     Label("Open in Apple Maps app instead", systemImage: "arrow.up.right.square")
-                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 14, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 46)
@@ -1205,13 +1205,13 @@ struct DriveModeView: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Velura ships without a Spotify Client ID — each user creates their own app in the Spotify Developer Dashboard. Playback controls need Spotify Premium.")
-                    .modifier(AdaptiveFont(size: 13, weight: .medium, design: .rounded))
+                    .modifier(AdaptiveFont(size: 13, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("SPOTIFY CLIENT ID")
-                        .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 10, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(SpeedometerStyle.secondary)
                     TextField("Paste Client ID from Spotify Developer Dashboard", text: $spotifyClientIDDraft)
@@ -1225,7 +1225,7 @@ struct DriveModeView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("REDIRECT URI")
-                        .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 10, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(SpeedometerStyle.secondary)
                     Text(DriveMediaController.spotifyRedirectURI)
@@ -1233,14 +1233,14 @@ struct DriveModeView: View {
                         .foregroundStyle(SpeedometerStyle.accent)
                         .textSelection(.enabled)
                     Text("Add this exact URI to your Spotify app, and add your account under User Management while the app is in Development Mode.")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let status = media.spotifyStatusMessage {
                     Text(status)
-                        .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 12, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.warning)
                 }
 
@@ -1250,7 +1250,7 @@ struct DriveModeView: View {
                     media.connectSpotify()
                 } label: {
                     Label("Sign in with Spotify", systemImage: "dot.radiowaves.left.and.right")
-                        .modifier(AdaptiveFont(size: 16, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 16, weight: .semibold))
                         .foregroundStyle(.black)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 50)
@@ -1265,7 +1265,7 @@ struct DriveModeView: View {
                         showingSpotifySetupSheet = false
                     } label: {
                         Text("Disconnect Spotify")
-                            .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 14, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.warning)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 44)
@@ -1320,12 +1320,12 @@ struct DriveModeView: View {
                 .fill(driveStateColor)
                 .frame(width: 8, height: 8)
             Text(model.driveState.badgeTitle)
-                .modifier(AdaptiveFont(size: 11, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(1)
                 .foregroundStyle(SpeedometerStyle.foreground)
             Spacer()
             Text(model.gpsStatusDetail)
-                .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 11, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
         }
@@ -1337,13 +1337,13 @@ struct DriveModeView: View {
     private func cockpitMetricTile(title: String, value: String, accent: Color? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 10, weight: .bold))
                 .tracking(0.9)
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(value)
-                .modifier(AdaptiveFont(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 20, weight: .semibold).monospacedDigit())
                 .foregroundStyle(accent ?? SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .lineLimit(1)
@@ -1359,13 +1359,13 @@ struct DriveModeView: View {
     private func compactStripMetric(title: String, value: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 15, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(title)
-                .modifier(AdaptiveFont(size: 9, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 9, weight: .bold))
                 .tracking(0.7)
                 .foregroundStyle(SpeedometerStyle.secondary)
         }

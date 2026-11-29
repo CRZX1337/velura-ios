@@ -121,7 +121,7 @@ struct DriveRouteView: View {
                     if routeCoordinates.count >= 2 {
                         HStack(spacing: 8) {
                             Text(dateChipText)
-                                .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                                .modifier(AdaptiveFont(size: 12, weight: .semibold))
                                 .tracking(1.1)
                                 .foregroundStyle(SpeedometerStyle.foreground.opacity(0.88))
                                 .multilineTextAlignment(.center)
@@ -143,7 +143,7 @@ struct DriveRouteView: View {
                                         showsSpeedHeatmap ? "Heatmap" : "Standard",
                                         systemImage: showsSpeedHeatmap ? "flame.fill" : "point.topleft.down.to.point.bottomright.curvepath"
                                     )
-                                    .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded))
+                                    .modifier(AdaptiveFont(size: 11, weight: .semibold))
                                     .foregroundStyle(showsSpeedHeatmap ? SpeedometerStyle.accentForeground : SpeedometerStyle.foreground)
                                     .padding(.horizontal, 13)
                                     .padding(.vertical, 9)
@@ -273,7 +273,7 @@ struct DriveRouteView: View {
                             .fill(band.color)
                             .frame(width: 8, height: 8)
                         Text(band.rangeLabel(usesMiles: usesMiles))
-                            .modifier(AdaptiveFont(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                            .modifier(AdaptiveFont(size: 10, weight: .semibold).monospacedDigit())
                             .foregroundStyle(isSelected ? SpeedometerStyle.foreground : SpeedometerStyle.secondary)
                             .lineLimit(1)
                     }
@@ -311,10 +311,10 @@ struct DriveRouteView: View {
                     .modifier(AdaptiveFont(size: 28, weight: .light))
                     .foregroundStyle(SpeedometerStyle.accent)
                 Text("No route recorded")
-                    .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 17, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.foreground)
                 Text("A route will appear here when GPS locations were recorded during this drive.")
-                    .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                    .modifier(AdaptiveFont(size: 12, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 270)
@@ -336,7 +336,7 @@ struct DriveRouteView: View {
                         headerShareButton
                     }
                     Text("Drive route")
-                        .modifier(AdaptiveFont(size: 20, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 20, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -345,7 +345,7 @@ struct DriveRouteView: View {
                     backButton
                     Spacer()
                     Text("Drive route")
-                        .modifier(AdaptiveFont(size: 18, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 18, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                         .lineLimit(1)
                         .padding(.horizontal, 16)
@@ -514,14 +514,14 @@ struct DriveRouteView: View {
         VStack(alignment: .leading, spacing: 15) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(String(format: "%.1f", displayedDistance)) \(distanceUnit)")
-                    .modifier(AdaptiveFont(size: 38, weight: .semibold, design: .rounded).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 38, weight: .semibold).monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .foregroundStyle(SpeedometerStyle.foreground)
                     .contentTransition(.numericText())
                     .fixedSize(horizontal: false, vertical: true)
                 Text("DISTANCE")
-                    .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 10, weight: .bold))
                     .tracking(1.3)
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
@@ -563,7 +563,7 @@ struct DriveRouteView: View {
                     showingDeleteConfirmation = true
                 } label: {
                     Label("Delete route", systemImage: "trash")
-                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 14, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.warning)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 44)
@@ -592,12 +592,12 @@ struct DriveRouteView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label("ELEVATION", systemImage: "mountain.2.fill")
-                    .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 10, weight: .bold))
                     .tracking(1)
                     .foregroundStyle(SpeedometerStyle.secondary)
                 Spacer()
                 Text("+\(gainValue) \(elevationUnit) · -\(lossValue) \(elevationUnit)")
-                    .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.foreground)
             }
 
@@ -652,9 +652,9 @@ struct DriveRouteView: View {
             Toggle(isOn: $showsRecordingGaps) {
                 HStack(spacing: 8) {
                     Label("Recording gaps", systemImage: "location.slash")
-                        .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 12, weight: .semibold))
                     Text("\(drive.interruptionGaps.count)")
-                        .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                        .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                 }
                 .foregroundStyle(SpeedometerStyle.warning)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -666,13 +666,13 @@ struct DriveRouteView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(drive.interruptionGaps) { gap in
                         Text("\(gap.startAt.formatted(date: .abbreviated, time: .shortened)) – \(gap.endAt.formatted(date: .abbreviated, time: .shortened))")
-                            .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                            .modifier(AdaptiveFont(size: 11, weight: .medium))
                             .foregroundStyle(SpeedometerStyle.foreground)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
                     Text("No speed, distance, or route points were estimated for these intervals.")
-                        .modifier(AdaptiveFont(size: 11, weight: .regular, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .regular))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -688,11 +688,11 @@ struct DriveRouteView: View {
     private func summaryMetric(title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 10, weight: .bold))
                 .tracking(1.1)
                 .foregroundStyle(SpeedometerStyle.secondary)
             Text(value)
-                .modifier(AdaptiveFont(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 20, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .fixedSize(horizontal: false, vertical: true)
         }

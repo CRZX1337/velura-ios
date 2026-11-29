@@ -216,6 +216,9 @@ enum AppAppearanceMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Apple-like choices only. The palette mode stays decodable for old installs.
+    static var uiCases: [AppAppearanceMode] { [.system, .light, .dark] }
+
     var title: String {
         switch self {
         case .palette: "Palette"
@@ -249,10 +252,15 @@ final class AppAppearance: ObservableObject {
     private init() {
         let defaults = UserDefaults.standard
         let savedTheme = defaults.string(forKey: Self.themeStorageKey)
-        let savedAppearanceMode = AppAppearanceMode(rawValue: defaults.string(forKey: Self.appearanceModeStorageKey) ?? "") ?? .palette
-        let restoredAppearanceMode = savedTheme == "daylight" && savedAppearanceMode == .palette
-            ? AppAppearanceMode.light
-            : savedAppearanceMode
+        let savedAppearanceMode = AppAppearanceMode(rawValue: defaults.string(forKey: Self.appearanceModeStorageKey) ?? "") ?? .system
+        let restoredAppearanceMode: AppAppearanceMode
+        if savedTheme == "daylight" {
+            restoredAppearanceMode = .light
+        } else if savedAppearanceMode == .palette {
+            restoredAppearanceMode = .system
+        } else {
+            restoredAppearanceMode = savedAppearanceMode
+        }
 
         if savedTheme == "custom" {
             defaults.set(AppearanceTheme.midnight.rawValue, forKey: Self.themeStorageKey)
@@ -265,6 +273,7 @@ final class AppAppearance: ObservableObject {
         }
 
         appearanceMode = restoredAppearanceMode
+        defaults.set(restoredAppearanceMode.rawValue, forKey: Self.appearanceModeStorageKey)
         if savedTheme == "daylight" {
             defaults.set(restoredAppearanceMode.rawValue, forKey: Self.appearanceModeStorageKey)
         }

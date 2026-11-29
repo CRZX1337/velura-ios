@@ -169,7 +169,7 @@ struct DrivingInsightsView: View {
                     }
                 } label: {
                     Text(period.rawValue)
-                        .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(isSelected ? SpeedometerStyle.accentForeground : SpeedometerStyle.secondary)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 44)
@@ -205,12 +205,12 @@ struct DrivingInsightsView: View {
     private var distanceSummary: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(selectedPeriod.sectionTitle)
-                .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .semibold))
                 .tracking(1.35)
                 .foregroundStyle(SpeedometerStyle.secondary)
 
             Text("\(String(format: "%.1f", summary.totalDistanceKm * conversion)) \(distanceUnit)")
-                .modifier(AdaptiveFont(size: 42, weight: .bold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 42, weight: .bold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .lineLimit(1)
@@ -220,7 +220,7 @@ struct DrivingInsightsView: View {
                 Image(systemName: comparisonSymbol)
                     .modifier(AdaptiveFont(size: 14, weight: .bold))
                 Text(comparisonSummary)
-                    .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 14, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(comparisonColor)
@@ -236,7 +236,7 @@ struct DrivingInsightsView: View {
                     .transition(VeluraMotion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
             } else {
                 Text("Tap a bar to inspect exact values")
-                    .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                    .modifier(AdaptiveFont(size: 11, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
 
@@ -308,7 +308,7 @@ struct DrivingInsightsView: View {
                     ZStack {
                         ForEach(0...3, id: \.self) { tick in
                             Text("\(Int(chartAxisStep * Double(3 - tick)))")
-                                .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded).monospacedDigit())
+                                .modifier(AdaptiveFont(size: 10, weight: .medium).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .position(
@@ -330,7 +330,7 @@ struct DrivingInsightsView: View {
                         }
                     } label: {
                         Text(bucket.label)
-                            .modifier(AdaptiveFont(size: 11, weight: isHighlighted ? .semibold : .medium, design: .rounded))
+                            .modifier(AdaptiveFont(size: 11, weight: isHighlighted ? .semibold : .medium))
                             .foregroundStyle(isHighlighted ? SpeedometerStyle.foreground : SpeedometerStyle.secondary)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 40)
@@ -357,15 +357,15 @@ struct DrivingInsightsView: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(bucket.detailLabel)
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.foreground)
                 Text("\(bucket.driveCount) \(bucket.driveCount == 1 ? "drive" : "drives") · \(insightsDuration(bucket.duration))")
-                    .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                    .modifier(AdaptiveFont(size: 11, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
             Spacer()
             Text("\(String(format: "%.1f", bucket.distanceKm * conversion)) \(distanceUnit)")
-                .modifier(AdaptiveFont(size: 16, weight: .bold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 16, weight: .bold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.accent)
         }
         .padding(.horizontal, 12)
@@ -432,7 +432,7 @@ struct DrivingInsightsView: View {
                     .modifier(AdaptiveFont(size: 11, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.accent)
                 Text(title)
-                    .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 10, weight: .bold))
                     .tracking(0.7)
                     .foregroundStyle(SpeedometerStyle.secondary)
                     .lineLimit(1)
@@ -440,7 +440,7 @@ struct DrivingInsightsView: View {
             }
 
             Text(value)
-                .modifier(AdaptiveFont(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 20, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .lineLimit(1)
@@ -463,16 +463,16 @@ struct DrivingInsightsView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("LATEST ELEVATION PROFILE")
-                        .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 10, weight: .bold))
                         .tracking(1.1)
                         .foregroundStyle(SpeedometerStyle.secondary)
                     Text(drive.date.formatted(date: .abbreviated, time: .shortened))
-                        .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 12, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                 }
                 Spacer()
                 Text("\(gainText) · \(lossText)")
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 12, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.accent)
             }
 
@@ -520,7 +520,7 @@ struct DrivingInsightsView: View {
                 Spacer()
                 Text("Max \(maxText)")
             }
-            .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 10, weight: .medium).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.secondary)
         }
         .padding(16)
@@ -535,10 +535,10 @@ struct DrivingInsightsView: View {
                 .modifier(AdaptiveFont(size: 26, weight: .light))
                 .foregroundStyle(SpeedometerStyle.accent)
             Text("No drives \(selectedPeriod.currentLabel)")
-                .modifier(AdaptiveFont(size: 16, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 16, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.foreground)
             Text("Switch periods to inspect earlier driving activity.")
-                .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -557,12 +557,12 @@ struct DrivingInsightsView: View {
                 .background(SpeedometerStyle.accent.opacity(0.1), in: Circle())
 
             Text("Your insights start with a drive")
-                .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 17, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .multilineTextAlignment(.center)
 
             Text("Save a drive from the Speed tab to see your distance trends, speed averages, elevation and totals here. Your history stays on this device.")
-                .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

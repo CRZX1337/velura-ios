@@ -127,11 +127,11 @@ struct ContentView: View {
     private var speedWarningDetails: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("SPEED WARNING")
-                .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                .modifier(AdaptiveFont(size: 10, weight: .bold))
                 .tracking(1.1)
                 .foregroundStyle(SpeedometerStyle.warning)
             Text("Limit \(Int(displayedWarningThreshold.rounded())) \(unit)")
-                .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 11, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.foreground.opacity(0.86))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -139,7 +139,7 @@ struct ContentView: View {
 
     private var speedWarningValue: some View {
         Text("\(Int(displayedSpeed.rounded())) \(unit)")
-            .modifier(AdaptiveFont(size: 18, weight: .semibold, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 18, weight: .semibold).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.foreground)
             .contentTransition(.numericText())
             .fixedSize(horizontal: false, vertical: true)
@@ -313,7 +313,7 @@ struct ContentView: View {
                 } label: {
                     LabeledContent(
                         "Appearance",
-                        value: "\(appearance.theme.title) · \(appearance.dialStyle.curatedTitle)"
+                        value: "\(appearance.appearanceMode.title) · \(appearance.dialStyle.curatedTitle)"
                     )
                 }
             }
@@ -381,23 +381,7 @@ struct ContentView: View {
     }
 
     private var appearanceSettingsPage: some View {
-        ScrollView(showsIndicators: false) {
-            appearanceSection
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
-        }
-        .background {
-            VeluraAmbientBackdrop(intensity: 0.12)
-        }
-        .navigationTitle("Appearance")
-        .navigationBarTitleDisplayMode(.inline)
-        .scrollEdgeEffectStyle(.soft, for: .top)
-    }
-
-    private var displayedRangeMaximum: Double {
-        usesMiles ? rangeMaximum * 0.621371 : rangeMaximum
+        appearanceSection
     }
 
     private var appVersion: String {
@@ -414,10 +398,10 @@ struct ContentView: View {
                     .foregroundStyle(SpeedometerStyle.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Keep screen awake")
-                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 14, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text("Prevent auto-lock during an active drive")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                 }
             }
@@ -436,10 +420,10 @@ struct ContentView: View {
                     .foregroundStyle(SpeedometerStyle.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Dashboard display")
-                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 14, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text("Scale the gauge and speed readout")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                 }
             }
@@ -464,7 +448,7 @@ struct ContentView: View {
             .accessibilityLabel("Dashboard display scale")
 
             Text("Controls and trip metrics stay full size.")
-                .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 10, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
         .padding(15)
@@ -472,81 +456,58 @@ struct ContentView: View {
     }
 
     private var appearanceSection: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            HStack(spacing: 10) {
-                Image(systemName: "paintpalette.fill")
-                    .modifier(AdaptiveFont(size: 15, weight: .semibold))
-                    .foregroundStyle(SpeedometerStyle.accent)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Appearance")
-                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundStyle(SpeedometerStyle.foreground)
-                    Text("Choose an appearance and dial style")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(SpeedometerStyle.secondary)
+        Form {
+            Section("Appearance") {
+                Picker("Appearance", selection: $appearance.appearanceMode) {
+                    ForEach(AppAppearanceMode.uiCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
                 }
+                .pickerStyle(.segmented)
             }
 
-            VStack(alignment: .leading, spacing: 9) {
-                Text("APPEARANCE MODE")
-                    .modifier(AdaptiveFont(size: 9, weight: .bold, design: .rounded))
-                    .tracking(1.1)
-                    .foregroundStyle(SpeedometerStyle.secondary)
-                Group {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        Picker("Appearance mode", selection: $appearance.appearanceMode) {
-                            ForEach(AppAppearanceMode.allCases) { mode in
-                                Text(mode.title).tag(mode)
+            Section("Dial") {
+                ForEach(SpeedometerDialStyle.curated) { style in
+                    Button {
+                        withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) {
+                            appearance.dialStyle = style
+                        }
+                    } label: {
+                        HStack(spacing: 14) {
+                            dialPreview(style)
+                                .dynamicTypeSize(.large)
+                                .frame(width: 68, height: 46)
+
+                            Text(style.curatedTitle)
+                                .foregroundStyle(SpeedometerStyle.foreground)
+
+                            Spacer()
+
+                            if appearance.dialStyle == style {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(SpeedometerStyle.accent)
                             }
                         }
-                        .pickerStyle(.menu)
-                    } else {
-                        Picker("Appearance mode", selection: $appearance.appearanceMode) {
-                            ForEach(AppAppearanceMode.allCases) { mode in
-                                Text(mode.title).tag(mode)
-                            }
-                        }
-                        .pickerStyle(.segmented)
                     }
-                }
-                .accessibilityLabel("Appearance mode")
-                Text(appearance.appearanceMode == .palette
-                     ? "Using the \(appearance.theme.title) palette."
-                     : "Using the \(appearance.appearanceMode.title.lowercased()) appearance.")
-                    .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(SpeedometerStyle.secondary)
-            }
-
-            VStack(alignment: .leading, spacing: 9) {
-                Text("CURATED PALETTE")
-                    .modifier(AdaptiveFont(size: 9, weight: .bold, design: .rounded))
-                    .tracking(1.1)
-                    .foregroundStyle(SpeedometerStyle.secondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 190 : 92), spacing: 8)], spacing: 8) {
-                    ForEach(AppearanceTheme.allCases) { theme in
-                        themeOption(theme)
-                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(appearance.dialStyle == style ? .isSelected : [])
                 }
             }
 
-            Rectangle()
-                .fill(SpeedometerStyle.foreground.opacity(0.1))
-                .frame(height: 1)
-
-            VStack(alignment: .leading, spacing: 9) {
-                Text("SPEEDOMETER DIAL")
-                    .modifier(AdaptiveFont(size: 9, weight: .bold, design: .rounded))
-                    .tracking(1.1)
+            Section {
+                Text("Velura follows the system appearance. Light and Dark override it.")
+                    .font(.footnote)
                     .foregroundStyle(SpeedometerStyle.secondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 200 : 104), spacing: 8)], spacing: 8) {
-                    ForEach(SpeedometerDialStyle.curated) { style in
-                        dialOption(style)
-                    }
-                }
             }
         }
-        .padding(15)
-        .veluraContentCard(cornerRadius: 21)
+        .scrollContentBackground(.hidden)
+        .background {
+            VeluraAmbientBackdrop(intensity: 0.12)
+        }
+        .navigationTitle("Appearance")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollEdgeEffectStyle(.soft, for: .top)
     }
 
     private func themeOption(_ theme: AppearanceTheme) -> some View {
@@ -563,7 +524,7 @@ struct ContentView: View {
                     .frame(height: 58)
                 HStack(alignment: .top, spacing: 3) {
                     Text(theme.title)
-                        .modifier(AdaptiveFont(size: 9, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 9, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -602,10 +563,10 @@ struct ContentView: View {
                 .offset(y: 7)
             VStack(spacing: -2) {
                 Text(String(format: "%.0f", displayedSpeed))
-                    .modifier(AdaptiveFont(size: 14, weight: .medium, design: .rounded).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 14, weight: .medium).monospacedDigit())
                     .foregroundStyle(theme.foreground)
                 Text(unit)
-                    .modifier(AdaptiveFont(size: 6, weight: .medium, design: .rounded))
+                    .modifier(AdaptiveFont(size: 6, weight: .medium))
                     .foregroundStyle(theme.secondary)
             }
             .offset(y: 3)
@@ -631,7 +592,7 @@ struct ContentView: View {
                     .frame(height: 47)
                 HStack(alignment: .top, spacing: 3) {
                     Text(style.curatedTitle)
-                        .modifier(AdaptiveFont(size: 9, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 9, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -700,7 +661,7 @@ struct ContentView: View {
                 .frame(width: 60, height: 45)
                 .offset(y: 5)
             Text(String(format: "%.0f", displayedSpeed))
-                .modifier(AdaptiveFont(size: 12, weight: .medium, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 12, weight: .medium).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .offset(y: 5)
         }
@@ -715,7 +676,7 @@ struct ContentView: View {
                 .stroke(SpeedometerStyle.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(String(format: "%.0f", displayedSpeed))
-                .modifier(AdaptiveFont(size: 8, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 8, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
         }
         .frame(width: 42, height: 42)
@@ -724,7 +685,7 @@ struct ContentView: View {
     private var verticalBarDialPreview: some View {
         HStack(spacing: 6) {
             Text(String(format: "%.0f", displayedSpeed))
-                .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
             ZStack(alignment: .bottom) {
                 Capsule().fill(SpeedometerStyle.foreground.opacity(0.14))
@@ -748,7 +709,7 @@ struct ContentView: View {
                 lineWidth: 3
             )
             Text(String(format: "%.0f", displayedSpeed))
-                .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 10, weight: .medium).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .offset(y: 5)
         }
@@ -766,7 +727,7 @@ struct ContentView: View {
                 lineWidth: 3
             )
             Text(String(format: "%.0f", displayedSpeed))
-                .modifier(AdaptiveFont(size: 8, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 8, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
         }
         .frame(width: 42, height: 42)
@@ -776,9 +737,9 @@ struct ContentView: View {
         VStack(spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(String(format: "%.0f", displayedSpeed))
-                    .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                 Text(unit)
-                    .modifier(AdaptiveFont(size: 5, weight: .medium, design: .rounded))
+                    .modifier(AdaptiveFont(size: 5, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
             .foregroundStyle(SpeedometerStyle.foreground)
@@ -798,7 +759,7 @@ struct ContentView: View {
                 Spacer()
                 Text("\(Int(rangeMaximum))")
             }
-            .modifier(AdaptiveFont(size: 5, weight: .medium, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 5, weight: .medium).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.secondary)
         }
         .frame(width: 60, height: 40)
@@ -815,7 +776,7 @@ struct ContentView: View {
             GaugeArc(progress: gaugePreviewProgress, radiusFraction: 0.30)
                 .stroke(SpeedometerStyle.mint, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
             Text(String(format: "%.0f", displayedSpeed))
-                .modifier(AdaptiveFont(size: 9, weight: .medium, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 9, weight: .medium).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .offset(y: 5)
         }
@@ -831,10 +792,10 @@ struct ContentView: View {
                     .foregroundStyle(SpeedometerStyle.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Speed unit")
-                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 14, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text("Applies to speed, range and distance")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                 }
                 Spacer()
@@ -860,10 +821,10 @@ struct ContentView: View {
                         .foregroundStyle(SpeedometerStyle.warning)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Speed warning")
-                            .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 14, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.foreground)
                         Text("Vibrate and highlight above the limit")
-                            .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                            .modifier(AdaptiveFont(size: 11, weight: .medium))
                             .foregroundStyle(SpeedometerStyle.secondary)
                     }
                 }
@@ -874,14 +835,14 @@ struct ContentView: View {
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Warning threshold")
-                            .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 11, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.secondary)
                         thresholdValue
                     }
                 } else {
                     HStack {
                         Text("Warning threshold")
-                            .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded))
+                            .modifier(AdaptiveFont(size: 11, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.secondary)
                         Spacer()
                         thresholdValue
@@ -901,7 +862,7 @@ struct ContentView: View {
                 Spacer()
                 Text(usesMiles ? "149 mph" : "240 km/h")
             }
-            .modifier(AdaptiveFont(size: 9, weight: .medium, design: .rounded))
+            .modifier(AdaptiveFont(size: 9, weight: .medium))
             .foregroundStyle(SpeedometerStyle.secondary.opacity(0.8))
         }
         .padding(15)
@@ -910,7 +871,7 @@ struct ContentView: View {
 
     private var thresholdValue: some View {
         Text("\(Int(displayedWarningThreshold.rounded())) \(unit)")
-            .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.warning)
             .contentTransition(.numericText())
             .fixedSize(horizontal: false, vertical: true)
@@ -924,10 +885,10 @@ struct ContentView: View {
                     .foregroundStyle(SpeedometerStyle.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("GPS signal")
-                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 14, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text("Show signal status on Speed and Test")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                 }
             }
@@ -940,14 +901,14 @@ struct ContentView: View {
 
     private var dialRangeHeading: some View {
         Text("DIAL RANGE")
-            .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+            .modifier(AdaptiveFont(size: 10, weight: .bold))
             .tracking(1.4)
             .foregroundStyle(SpeedometerStyle.secondary)
     }
 
     private var dialRangeValue: some View {
         Text("0–\(Int(rangeMaximum)) \(unit)")
-            .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.accent)
             .contentTransition(.numericText())
             .fixedSize(horizontal: false, vertical: true)
@@ -1021,7 +982,7 @@ struct ContentView: View {
                             }
                         }
                     }
-                    .modifier(AdaptiveFont(size: 9, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 9, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.secondary.opacity(0.8))
                 }
                 .transition(VeluraMotion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
@@ -1039,7 +1000,7 @@ struct ContentView: View {
             withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) { selectedRange = -1 }
         } label: {
             Text("Custom")
-                .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded))
+                .modifier(AdaptiveFont(size: 11, weight: .semibold))
                 .foregroundStyle(isSelected ? SpeedometerStyle.accentForeground : SpeedometerStyle.secondary)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 44)
@@ -1063,7 +1024,7 @@ struct ContentView: View {
             withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) { selectedRange = value }
         } label: {
             Text("0–\(value)")
-                .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                 .foregroundStyle(isSelected ? SpeedometerStyle.accentForeground : SpeedometerStyle.secondary)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 44)
@@ -1276,20 +1237,20 @@ struct SpeedometerGauge: View {
                 let angle = (150 + 240 * fraction) * .pi / 180
                 let labelRadius = radius * 0.77
                 Text(index == dialStyle.labelCount - 1 ? "\(Int(maximum))" : "\(Int(maximum * fraction))")
-                    .font(.system(size: labelSize, weight: .medium, design: .rounded).monospacedDigit())
+                    .font(.system(size: labelSize, weight: .medium).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.secondary)
                     .position(x: center.x + cos(angle) * labelRadius, y: center.y + sin(angle) * labelRadius)
             }
 
             VStack(spacing: 1) {
                 Text(String(format: "%.0f", speed))
-                    .font(.system(size: readoutSize, weight: .light, design: .rounded).monospacedDigit())
+                    .font(.system(size: readoutSize, weight: .light).monospacedDigit())
                     .foregroundStyle(isOverspeed ? SpeedometerStyle.warning : SpeedometerStyle.foreground)
                     .contentTransition(.numericText())
                     .minimumScaleFactor(0.68)
                     .lineLimit(1)
                 Text(unit)
-                    .font(.system(size: unitSize, weight: .medium, design: .rounded))
+                    .font(.system(size: unitSize, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
             .position(x: center.x, y: center.y + 2)
@@ -1302,18 +1263,18 @@ struct SpeedometerGauge: View {
         HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("LIVE SPEED")
-                    .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 10, weight: .bold))
                     .tracking(1.3)
                     .foregroundStyle(SpeedometerStyle.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(String(format: "%.0f", speed))
-                        .font(.system(size: readoutSize, weight: .light, design: .rounded).monospacedDigit())
+                        .font(.system(size: readoutSize, weight: .light).monospacedDigit())
                         .foregroundStyle(isOverspeed ? SpeedometerStyle.warning : SpeedometerStyle.foreground)
                         .contentTransition(.numericText())
                         .minimumScaleFactor(0.65)
                         .lineLimit(1)
                     Text(unit)
-                        .font(.system(size: unitSize, weight: .medium, design: .rounded))
+                        .font(.system(size: unitSize, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                 }
             }
@@ -1336,7 +1297,7 @@ struct SpeedometerGauge: View {
                 .frame(width: 14, height: 128)
                 Text("0")
             }
-            .modifier(AdaptiveFont(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 10, weight: .semibold).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.secondary)
         }
         .padding(.horizontal, 24)
@@ -1352,7 +1313,7 @@ struct SpeedometerGauge: View {
         VStack(alignment: .leading, spacing: 17) {
             HStack {
                 Text("LIVE SPEED")
-                    .modifier(AdaptiveFont(size: 10, weight: .bold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 10, weight: .bold))
                     .tracking(1.3)
                     .foregroundStyle(SpeedometerStyle.secondary)
                 Spacer()
@@ -1363,13 +1324,13 @@ struct SpeedometerGauge: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(String(format: "%.0f", speed))
-                    .font(.system(size: readoutSize, weight: .light, design: .rounded).monospacedDigit())
+                    .font(.system(size: readoutSize, weight: .light).monospacedDigit())
                     .foregroundStyle(isOverspeed ? SpeedometerStyle.warning : SpeedometerStyle.foreground)
                     .contentTransition(.numericText())
                     .minimumScaleFactor(0.68)
                     .lineLimit(1)
                 Text(unit)
-                    .font(.system(size: unitSize, weight: .medium, design: .rounded))
+                    .font(.system(size: unitSize, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
 
@@ -1386,7 +1347,7 @@ struct SpeedometerGauge: View {
                 .frame(height: 8)
                 Text("\(Int(maximum))")
             }
-            .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+            .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.secondary)
         }
         .padding(22)

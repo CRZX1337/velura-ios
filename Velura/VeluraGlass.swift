@@ -46,6 +46,7 @@ struct VeluraAmbientBackdrop: View {
         ZStack {
             SpeedometerStyle.background
 
+            if appearance.appearanceMode != .system {
             // A soft diagonal wash keeps depth even when transparency is reduced,
             // so floating chrome never sits on a dead flat field.
             LinearGradient(
@@ -123,6 +124,7 @@ struct VeluraAmbientBackdrop: View {
                     )
                 }
                 .allowsHitTesting(false)
+            }
             }
         }
         .ignoresSafeArea()

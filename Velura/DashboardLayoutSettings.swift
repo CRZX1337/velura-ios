@@ -154,10 +154,10 @@ struct DashboardLayoutSettingsSection: View {
                     .foregroundStyle(SpeedometerStyle.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Dashboard layout")
-                        .modifier(AdaptiveFont(size: 14, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 14, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                     Text("Choose modules and arrange their order")
-                        .modifier(AdaptiveFont(size: 11, weight: .medium, design: .rounded))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                 }
             }
@@ -181,14 +181,14 @@ struct DashboardLayoutSettingsSection: View {
                                 Image(systemName: "slider.horizontal.3")
                                     .modifier(AdaptiveFont(size: 12, weight: .semibold))
                                 Text("Edit modules")
-                                    .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.right")
                                     .modifier(AdaptiveFont(size: 10, weight: .semibold))
                                     .foregroundStyle(SpeedometerStyle.secondary)
                             }
                             Text("\(layout.visibleOptionalModules.count) optional on")
-                                .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded))
+                                .modifier(AdaptiveFont(size: 10, weight: .medium))
                                 .foregroundStyle(SpeedometerStyle.secondary)
                                 .padding(.leading, 21)
                         }
@@ -197,10 +197,10 @@ struct DashboardLayoutSettingsSection: View {
                             Image(systemName: "slider.horizontal.3")
                                 .modifier(AdaptiveFont(size: 12, weight: .semibold))
                             Text("Edit modules")
-                                .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                                .modifier(AdaptiveFont(size: 12, weight: .semibold))
                             Spacer()
                             Text("\(layout.visibleOptionalModules.count) optional on")
-                                .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded))
+                                .modifier(AdaptiveFont(size: 10, weight: .medium))
                                 .foregroundStyle(SpeedometerStyle.secondary)
                             Image(systemName: "chevron.right")
                                 .modifier(AdaptiveFont(size: 10, weight: .semibold))
@@ -222,7 +222,7 @@ struct DashboardLayoutSettingsSection: View {
             .buttonStyle(VeluraGlassPressButtonStyle())
 
             Text("Live speed and drive controls are always included.")
-                .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 10, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
         .padding(15)
@@ -238,7 +238,7 @@ struct DashboardLayoutSettingsSection: View {
                 Image(systemName: preset == .full ? "rectangle.stack" : "rectangle.compress.vertical")
                     .modifier(AdaptiveFont(size: 12, weight: .semibold))
                 Text(preset.title)
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
                 Spacer(minLength: 0)
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
@@ -318,7 +318,7 @@ private struct DashboardLayoutEditor: View {
             VStack(alignment: .leading, spacing: 7) {
                 moduleLabel(module)
                 Text("ALWAYS ON")
-                    .modifier(AdaptiveFont(size: 8, weight: .bold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 8, weight: .bold))
                     .tracking(0.7)
                     .foregroundStyle(SpeedometerStyle.accent)
                     .padding(.leading, 35)
@@ -329,7 +329,7 @@ private struct DashboardLayoutEditor: View {
                 moduleLabel(module)
                 Spacer(minLength: 8)
                 Text("ALWAYS ON")
-                    .modifier(AdaptiveFont(size: 8, weight: .bold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 8, weight: .bold))
                     .tracking(0.7)
                     .foregroundStyle(SpeedometerStyle.accent)
             }
@@ -345,10 +345,10 @@ private struct DashboardLayoutEditor: View {
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {
                 Text(module.title)
-                    .modifier(AdaptiveFont(size: 13, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.foreground)
                 Text(module.detail)
-                    .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded))
+                    .modifier(AdaptiveFont(size: 10, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

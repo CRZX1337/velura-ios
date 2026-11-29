@@ -250,7 +250,7 @@ struct ActiveDriveView: View {
 
                 Spacer(minLength: 8)
                 Text("Drive")
-                    .modifier(AdaptiveFont(size: 17, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 17, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.foreground)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
@@ -302,7 +302,7 @@ struct ActiveDriveView: View {
 
             HStack(spacing: 8) {
                 Text(model.isSessionActive ? "DRIVE ACTIVE" : "DRIVE PAUSED")
-                    .modifier(AdaptiveFont(size: 11, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 11, weight: .semibold))
                     .tracking(1)
                     .foregroundStyle(SpeedometerStyle.secondary)
                 Circle()
@@ -314,13 +314,13 @@ struct ActiveDriveView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(displayedSpeed)")
-                    .modifier(AdaptiveFont(size: 46, weight: .bold, design: .rounded).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 46, weight: .bold).monospacedDigit())
                     .contentTransition(.numericText())
                     .foregroundStyle(SpeedometerStyle.foreground)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
                 Text(speedUnit)
-                    .modifier(AdaptiveFont(size: 20, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 20, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -368,7 +368,7 @@ struct ActiveDriveView: View {
                         model.isSessionActive ? "Pause" : "Resume",
                         systemImage: model.isSessionActive ? "pause.fill" : "play.fill"
                     )
-                    .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                    .modifier(AdaptiveFont(size: 15, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.accentForeground)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 52)
@@ -383,7 +383,7 @@ struct ActiveDriveView: View {
                     showingEndConfirmation = true
                 } label: {
                     Label("End", systemImage: "stop.fill")
-                        .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                        .modifier(AdaptiveFont(size: 15, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.warning)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 52)
@@ -417,13 +417,13 @@ struct ActiveDriveView: View {
     private func summaryMetric(title: String, value: String) -> some View {
         VStack(spacing: 5) {
             Text(value)
-                .modifier(AdaptiveFont(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                .modifier(AdaptiveFont(size: 16, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(title)
-                .modifier(AdaptiveFont(size: 10, weight: .medium, design: .rounded))
+                .modifier(AdaptiveFont(size: 10, weight: .medium))
                 .tracking(0.65)
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
