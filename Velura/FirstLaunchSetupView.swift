@@ -39,8 +39,9 @@ struct FirstLaunchSetupView: View {
             )
 
             VStack(spacing: 0) {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 0) {
+                GeometryReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 0) {
                         brandMark
                             .padding(.top, 10)
 
@@ -59,12 +60,14 @@ struct FirstLaunchSetupView: View {
                                     ))
                             }
                         }
-                        .padding(.top, 28)
-                        .frame(maxWidth: 520)
+                            .padding(.top, 28)
+                            .frame(maxWidth: 520)
+                        }
+                        .padding(.horizontal, 24)
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: proxy.size.height, alignment: .center)
                     }
-                    .padding(.horizontal, 24)
-                    .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
                 }
 
                 footer
@@ -194,14 +197,16 @@ struct FirstLaunchSetupView: View {
                 .tint(SpeedometerStyle.deepAccent)
                 .accessibilityHint(primaryHint)
 
-                Button(action: onContinue) {
-                    Text("Not now")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 48)
+                if !isLocationAuthorized {
+                    Button(action: onContinue) {
+                        Text("Not now")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 48)
+                    }
+                    .buttonStyle(.glass)
                 }
-                .buttonStyle(.glass)
             }
             .padding(.top, 4)
         }
