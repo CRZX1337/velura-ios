@@ -442,10 +442,6 @@ struct DriveModeView: View {
                         cockpitMetricTile(title: "DISTANCE", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
                         cockpitMetricTile(title: "DURATION", value: cockpitDuration(duration))
                     }
-                    HStack(spacing: 10) {
-                        cockpitMetricTile(title: "MOVING", value: cockpitDuration(moving))
-                        cockpitMetricTile(title: "GPS", value: model.isGPSReadingReliable ? "±\(Int(model.horizontalAccuracy.rounded())) m" : model.gpsStatusTitle)
-                    }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -471,8 +467,6 @@ struct DriveModeView: View {
                         cockpitMetricTile(title: "MAX SPEED", value: "\(Int(displayedTopSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.mint)
                         cockpitMetricTile(title: "DISTANCE", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
                         cockpitMetricTile(title: "DURATION", value: cockpitDuration(duration))
-                        cockpitMetricTile(title: "MOVING", value: cockpitDuration(moving))
-                        cockpitMetricTile(title: "GPS SIGNAL", value: model.isGPSReadingReliable ? "Locked · ±\(Int(model.horizontalAccuracy.rounded()))m" : model.gpsStatusTitle)
                     }
                 }
                 .padding(.vertical, 2)

@@ -902,7 +902,7 @@ private func compactDuration(_ duration: TimeInterval) -> String {
     let hours = minutes / 60
     let remainder = minutes % 60
     if hours > 0 { return "\(hours)h \(remainder)m" }
-    return "\(minutes)m"
+    return "\(minutes) min"
 }
 
 private func detailedDuration(_ duration: TimeInterval) -> String {
