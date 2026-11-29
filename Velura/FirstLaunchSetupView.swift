@@ -39,34 +39,39 @@ struct FirstLaunchSetupView: View {
             )
 
             VStack(spacing: 0) {
-                brandMark
-                    .padding(.top, 10)
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        brandMark
+                            .padding(.top, 10)
 
-                Spacer(minLength: 20)
-
-                Group {
-                    if step == 0 {
-                        welcome
-                            .transition(.asymmetric(
-                                insertion: .move(edge: .leading).combined(with: .opacity),
-                                removal: .move(edge: .leading).combined(with: .opacity)
-                            ))
-                    } else {
-                        location
-                            .transition(.asymmetric(
-                                insertion: .move(edge: .trailing).combined(with: .opacity),
-                                removal: .move(edge: .trailing).combined(with: .opacity)
-                            ))
+                        Group {
+                            if step == 0 {
+                                welcome
+                                    .transition(.asymmetric(
+                                        insertion: .move(edge: .leading).combined(with: .opacity),
+                                        removal: .move(edge: .leading).combined(with: .opacity)
+                                    ))
+                            } else {
+                                location
+                                    .transition(.asymmetric(
+                                        insertion: .move(edge: .trailing).combined(with: .opacity),
+                                        removal: .move(edge: .trailing).combined(with: .opacity)
+                                    ))
+                            }
+                        }
+                        .padding(.top, 28)
+                        .frame(maxWidth: 520)
                     }
+                    .padding(.horizontal, 24)
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: 520)
-
-                Spacer(minLength: 24)
 
                 footer
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    .padding(.bottom, 18)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 18)
             .opacity(hasAppeared ? 1 : 0)
             .offset(y: hasAppeared || reduceMotion ? 0 : 12)
             .animation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion), value: hasAppeared)
@@ -145,11 +150,11 @@ struct FirstLaunchSetupView: View {
     private func fact(_ symbol: String, _ title: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.accent)
             Text(title)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(SpeedometerStyle.secondary)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(SpeedometerStyle.secondary.opacity(0.95))
         }
         .accessibilityElement(children: .combine)
     }
@@ -180,16 +185,18 @@ struct FirstLaunchSetupView: View {
                 Button(action: handlePrimaryAction) {
                     Text(primaryTitle)
                         .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(SpeedometerStyle.accentForeground)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 54)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(isLocationAuthorized ? SpeedometerStyle.mint : SpeedometerStyle.accent)
+                .tint(SpeedometerStyle.accent)
                 .accessibilityHint(primaryHint)
 
                 Button(action: onContinue) {
                     Text("Not now")
                         .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 48)
                 }
@@ -204,7 +211,7 @@ struct FirstLaunchSetupView: View {
     private var locationDetail: String {
         switch model.authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse:
-            "Location is on. Velura measures speed and distance only while a drive you started is active."
+            "Location is on. Velura measures speed and distance only while a drive is active."
         case .denied:
             "Location is off. Open Settings to allow it, or continue without live speed and route recording."
         case .restricted:
@@ -217,7 +224,7 @@ struct FirstLaunchSetupView: View {
     }
 
     private var primaryTitle: String {
-        if isLocationAuthorized { return "Start driving" }
+        if isLocationAuthorized { return "Continue" }
         if needsSettings { return "Open Settings" }
         return "Enable location"
     }

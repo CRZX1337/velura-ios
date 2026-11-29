@@ -79,7 +79,7 @@ enum AppearanceTheme: String, CaseIterable, Identifiable {
 
     var accentForeground: Color {
         switch self {
-        case .midnight: .white
+        case .midnight: Color(red: 0.02, green: 0.12, blue: 0.16)
         case .ocean: Color(red: 0.015, green: 0.14, blue: 0.13)
         case .graphite: Color(red: 0.15, green: 0.10, blue: 0.025)
         case .forest: Color(red: 0.035, green: 0.16, blue: 0.095)
