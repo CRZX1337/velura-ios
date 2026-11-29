@@ -21,7 +21,7 @@ struct ContentView: View {
     @ObservedObject private var appearance = AppAppearance.shared
     @StateObject private var model = SpeedometerModel()
     @StateObject private var driveHistoryStore = DriveHistoryStore.shared
-    @AppStorage("speedometer.selectedRange") private var selectedRange = 50
+    @AppStorage("speedometer.selectedRange") private var selectedRange = 100
     @AppStorage("speedometer.customRange") private var customRange = 160
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
     @AppStorage("speedometer.dashboard.displayScale") private var dashboardDisplayScaleRawValue = DashboardDisplayScale.standard.rawValue

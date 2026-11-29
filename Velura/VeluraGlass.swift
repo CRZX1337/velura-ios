@@ -188,7 +188,7 @@ struct VeluraContentSurfaceModifier<S: InsettableShape>: ViewModifier {
         case .system:
             Color(uiColor: .secondarySystemBackground)
         case .palette, .dark:
-            SpeedometerStyle.foreground.opacity(emphasized ? 0.11 : 0.065)
+            SpeedometerStyle.foreground.opacity(emphasized ? 0.14 : 0.085)
         }
     }
 }

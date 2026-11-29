@@ -48,7 +48,7 @@ struct DriveModeView: View {
     @StateObject private var navigation = InAppNavigationController()
 
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
-    @AppStorage("speedometer.selectedRange") private var selectedRange = 50
+    @AppStorage("speedometer.selectedRange") private var selectedRange = 100
     @AppStorage("speedometer.customRange") private var customRange = 160
     @AppStorage("speedometer.driveMode.layout") private var layoutRawValue = DriveModeLayout.modern.rawValue
     @AppStorage("speedometer.driveMode.showsMediaWidget") private var showsMediaWidget = false

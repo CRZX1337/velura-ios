@@ -185,7 +185,7 @@ struct DriveView: View {
 
     private var metricDivider: some View {
         Rectangle()
-            .fill(SpeedometerStyle.foreground.opacity(0.08))
+            .fill(SpeedometerStyle.foreground.opacity(0.14))
             .frame(width: 1, height: 30)
     }
 
@@ -311,7 +311,7 @@ struct DriveView: View {
             .frame(maxWidth: .infinity)
             .frame(minHeight: 46)
             .contentShape(Capsule())
-            .veluraGlassCapsule(interactive: true)
+            .veluraGlassCapsule(tint: SpeedometerStyle.foreground.opacity(0.05), interactive: true)
             .glassEffectID(id, in: controlsNamespace)
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
@@ -340,8 +340,8 @@ struct DriveView: View {
 
     private var safetyNote: some View {
         Text("GPS speed is an estimate. Drive safely.")
-            .font(.system(size: 11, weight: .regular))
-            .foregroundStyle(SpeedometerStyle.secondary.opacity(0.7))
+            .font(.system(size: 12, weight: .regular))
+            .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
             .multilineTextAlignment(.center)
             .padding(.top, 2)
     }

@@ -39,6 +39,26 @@ struct DriveHistoryView: View {
         return store.drives.filter { interval.contains($0.date) }
     }
 
+    private var summaryDrives: [DriveRecord] {
+        switch filter {
+        case .all:
+            return store.drives
+        case .thisWeek:
+            guard let interval = Calendar.current.dateInterval(of: .weekOfYear, for: .now) else { return [] }
+            return store.drives.filter { interval.contains($0.date) }
+        case .thisMonth:
+            return monthDrives
+        }
+    }
+
+    private var summaryTitle: String {
+        switch filter {
+        case .all: "ALL DRIVES"
+        case .thisWeek: "THIS WEEK"
+        case .thisMonth: "THIS MONTH"
+        }
+    }
+
     private var filteredDrives: [DriveRecord] {
         let calendar = Calendar.current
         let now = Date.now
@@ -318,14 +338,14 @@ struct DriveHistoryView: View {
     }
 
     private func monthSummary(compact: Bool) -> some View {
-        let distance = monthDrives.reduce(0) { $0 + $1.distanceKm }
-        let duration = monthDrives.reduce(0) { $0 + $1.duration }
-        let countMetric = summaryMetric(value: "\(monthDrives.count)", caption: "drives")
+        let distance = summaryDrives.reduce(0) { $0 + $1.distanceKm }
+        let duration = summaryDrives.reduce(0) { $0 + $1.duration }
+        let countMetric = summaryMetric(value: "\(summaryDrives.count)", caption: "drives")
         let distanceMetric = summaryMetric(value: "\(String(format: "%.0f", distance * conversion)) \(distanceUnit)", caption: "distance")
         let durationMetric = summaryMetric(value: compactDuration(duration), caption: "total time")
 
         return VStack(alignment: .leading, spacing: 17) {
-            Text("THIS MONTH")
+            Text(summaryTitle)
                 .modifier(AdaptiveFont(size: 12, weight: .semibold, design: .rounded))
                 .tracking(1.25)
                 .foregroundStyle(SpeedometerStyle.secondary)
@@ -352,7 +372,7 @@ struct DriveHistoryView: View {
         .padding(.vertical, 17)
         .veluraContentCard(cornerRadius: 24)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("This month’s driving summary")
+        .accessibilityLabel("\(summaryTitle.capitalized) driving summary")
     }
 
     private var summaryDivider: some View {

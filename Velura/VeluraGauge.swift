@@ -85,7 +85,7 @@ struct VeluraGauge: View {
 
             arcPath(center: center, radius: radius, fraction: 1)
                 .stroke(
-                    SpeedometerStyle.foreground.opacity(0.13),
+                    SpeedometerStyle.foreground.opacity(0.18),
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
 
@@ -171,7 +171,7 @@ struct VeluraGauge: View {
 
         return ZStack {
             Circle()
-                .stroke(SpeedometerStyle.foreground.opacity(0.13), lineWidth: lineWidth)
+                .stroke(SpeedometerStyle.foreground.opacity(0.18), lineWidth: lineWidth)
                 .frame(width: radius * 2, height: radius * 2)
                 .position(center)
 

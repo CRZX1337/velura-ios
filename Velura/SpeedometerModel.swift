@@ -308,7 +308,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     private var liveActivityDialMaximum: Double {
-        let selectedRange = defaults.object(forKey: "speedometer.selectedRange") as? Int ?? 50
+        let selectedRange = defaults.object(forKey: "speedometer.selectedRange") as? Int ?? 100
         let maximum = selectedRange == -1
             ? (defaults.object(forKey: "speedometer.customRange") as? Int ?? 160)
             : selectedRange
@@ -1258,7 +1258,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
         let presetKey = "speedometer.acceleration.preset"
         let customTargetKey = "speedometer.acceleration.customTarget"
-        let savedPreset = defaults.object(forKey: presetKey) as? Int ?? 50
+        let savedPreset = defaults.object(forKey: presetKey) as? Int ?? 100
         accelerationPreset = [20, 50, 100, -1].contains(savedPreset) ? savedPreset : 50
         customAccelerationTargetKmh = min(max(defaults.object(forKey: customTargetKey) as? Int ?? 80, 20), 240)
         accelerationTargetKmh = accelerationPreset == -1
