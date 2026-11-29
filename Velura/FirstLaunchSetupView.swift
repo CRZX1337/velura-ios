@@ -135,6 +135,17 @@ struct FirstLaunchSetupView: View {
             }
             .padding(.top, 2)
 
+            VeluraGauge(
+                speed: 0,
+                maximum: 100,
+                unit: "km/h",
+                style: .arc,
+                isOverspeed: false
+            )
+            .frame(height: 210)
+            .padding(.vertical, 4)
+            .accessibilityHidden(true)
+
             Button {
                 advance()
             } label: {
