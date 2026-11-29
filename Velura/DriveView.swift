@@ -341,17 +341,17 @@ struct DriveView: View {
 
     private var safetyNote: some View {
         Text("GPS speed is an estimate. Drive safely.")
-            .font(.system(size: 12, weight: .regular))
-            .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(SpeedometerStyle.secondary.opacity(0.95))
             .multilineTextAlignment(.center)
             .padding(.top, 6)
     }
 
     private func durationText(_ duration: TimeInterval) -> String {
-        let totalMinutes = max(0, Int(duration / 60))
-        let hours = totalMinutes / 60
-        let minutes = totalMinutes % 60
-        if hours > 0 { return "\(hours)h \(minutes)m" }
-        return "\(totalMinutes) min"
+        let total = max(0, Int(duration))
+        if total < 3600 {
+            return String(format: "%d:%02d", total / 60, total % 60)
+        }
+        return String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
     }
 }

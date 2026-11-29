@@ -156,7 +156,7 @@ struct VeluraGauge: View {
         var values: [Double] = []
         var value = 0.0
         while value <= maximum + 0.001 {
-            if value > 0 { values.append(value) }
+            if value > 0 && value < maximum { values.append(value) }
             value += step
         }
         return values
