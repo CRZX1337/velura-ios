@@ -66,7 +66,7 @@ struct FirstLaunchSetupView: View {
                         .padding(.horizontal, 24)
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
-                        .frame(minHeight: proxy.size.height, alignment: .center)
+                        .frame(minHeight: proxy.size.height, alignment: .top)
                     }
                 }
 
@@ -147,6 +147,11 @@ struct FirstLaunchSetupView: View {
             .buttonStyle(.glassProminent)
             .tint(SpeedometerStyle.deepAccent)
             .padding(.top, 6)
+
+            Text("Your drives stay on this iPhone.")
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(SpeedometerStyle.secondary.opacity(0.9))
+                .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -265,10 +270,6 @@ struct FirstLaunchSetupView: View {
             }
             .animation(motion, value: step)
             .accessibilityHidden(true)
-
-            Text("Your drives stay on this iPhone.")
-                .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(SpeedometerStyle.secondary.opacity(0.85))
         }
     }
 
