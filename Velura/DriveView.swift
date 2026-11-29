@@ -202,6 +202,7 @@ struct DriveView: View {
                     .font(.system(size: 22, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.foreground)
                     .contentTransition(.numericText())
+                    .animation(.smooth(duration: 0.25), value: value)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 

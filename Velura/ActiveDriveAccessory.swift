@@ -29,6 +29,8 @@ struct ActiveDriveAccessory: View {
                             Text("\(Int(speed.rounded())) \(unit)")
                                 .font(.system(size: 15, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.foreground)
+                                .contentTransition(.numericText(value: speed))
+                                .animation(.smooth(duration: 0.25), value: speed)
 
                             Text(subtitle(at: context.date))
                                 .font(.system(size: 11, weight: .medium))

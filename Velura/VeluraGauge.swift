@@ -33,6 +33,7 @@ struct VeluraGauge: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var appeared = false
 
     private var progress: Double {
         guard maximum > 0 else { return 0 }
@@ -69,6 +70,11 @@ struct VeluraGauge: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Current speed")
         .accessibilityValue("\(Int(speed.rounded())) \(unit)")
+        .onAppear {
+            withAnimation(reduceMotion ? .smooth(duration: 0.2) : .smooth(duration: 0.8)) {
+                appeared = true
+            }
+        }
     }
 
     // MARK: - Arc
@@ -89,7 +95,7 @@ struct VeluraGauge: View {
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
 
-            arcPath(center: center, radius: radius, fraction: progress)
+            arcPath(center: center, radius: radius, fraction: appeared ? progress : 0)
                 .stroke(
                     AngularGradient(
                         colors: [tint.opacity(0.55), tint, shade],
@@ -141,6 +147,8 @@ struct VeluraGauge: View {
             .font(.system(size: 12, weight: .medium))
             .monospacedDigit()
             .foregroundStyle(SpeedometerStyle.foreground.opacity(0.72))
+            .opacity(appeared ? 1 : 0)
+            .scaleEffect(appeared ? 1 : 0.92)
             .position(position)
     }
 
@@ -177,7 +185,7 @@ struct VeluraGauge: View {
                 .position(center)
 
             Circle()
-                .trim(from: 0, to: progress)
+                .trim(from: 0, to: appeared ? progress : 0)
                 .stroke(
                     AngularGradient(
                         colors: [tint.opacity(0.55), tint, shade],
@@ -216,7 +224,7 @@ struct VeluraGauge: View {
                                 endPoint: .trailing
                             )
                         )
-                        .frame(width: max(bar.size.width * progress, progress > 0 ? 10 : 0))
+                        .frame(width: max(bar.size.width * (appeared ? progress : 0), (appeared && progress > 0) ? 10 : 0))
                         .shadow(color: tint.opacity(0.3), radius: 8)
                         .animation(gaugeAnimation, value: progress)
                 }
@@ -235,7 +243,8 @@ struct VeluraGauge: View {
                 .font(.system(size: numberSize, weight: .semibold, design: .default).monospacedDigit())
                 .tracking(-numberSize * 0.035)
                 .foregroundStyle(isOverspeed ? tint : SpeedometerStyle.foreground)
-                .contentTransition(.numericText())
+                .contentTransition(.numericText(value: speed))
+                .animation(.smooth(duration: 0.28), value: speed)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
 
@@ -243,6 +252,8 @@ struct VeluraGauge: View {
                 .font(.system(size: max(12, numberSize * 0.15), weight: .medium, design: .default))
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
+        .opacity(appeared ? 1 : 0)
+        .scaleEffect(appeared ? 1 : 0.94)
     }
 
     private func arcPath(center: CGPoint, radius: CGFloat, fraction: Double) -> Path {

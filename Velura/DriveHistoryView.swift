@@ -182,6 +182,11 @@ struct DriveHistoryView: View {
                                                 compact: compactLayout
                                             )
                                             .transition(VeluraMotion.transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)), removal: .opacity), reduceMotion: reduceMotion))
+                                            .scrollTransition(.interactive, axis: .vertical) { content, phase in
+                                                content
+                                                    .opacity(phase.isIdentity ? 1 : 0.7)
+                                                    .scaleEffect(phase.isIdentity ? 1 : 0.98)
+                                            }
                                             .contextMenu {
                                                 Button(role: .destructive) {
                                                     withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) { store.delete(drive.id) }
@@ -388,6 +393,7 @@ struct DriveHistoryView: View {
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.numericText())
+                .animation(.smooth(duration: 0.3), value: value)
             Text(caption)
                 .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
