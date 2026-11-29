@@ -108,6 +108,32 @@ enum SpeedometerDialStyle: String, CaseIterable, Identifiable {
     case verticalBar
     case segmentedRing
 
+    /// The three instruments the app exposes. The remaining cases stay decodable so
+    /// drives, Live Activity payloads and old preferences keep loading.
+    static let curated: [SpeedometerDialStyle] = [.classic, .minimal, .digitalHUD]
+
+    static func curated(_ style: SpeedometerDialStyle) -> SpeedometerDialStyle {
+        switch style {
+        case .classic, .minimal, .digitalHUD:
+            style
+        case .sport, .segmentedLED, .fullCircle:
+            .classic
+        case .twinRing, .segmentedRing:
+            .minimal
+        case .verticalBar:
+            .digitalHUD
+        }
+    }
+
+    var curatedTitle: String {
+        switch self {
+        case .classic: "Arc"
+        case .minimal: "Ring"
+        case .digitalHUD: "Digital"
+        default: title
+        }
+    }
+
     var id: String { rawValue }
 
     var title: String {
@@ -230,7 +256,7 @@ final class AppAppearance: ObservableObject {
         if savedTheme == "daylight" {
             defaults.set(restoredAppearanceMode.rawValue, forKey: Self.appearanceModeStorageKey)
         }
-        dialStyle = SpeedometerDialStyle(rawValue: defaults.string(forKey: Self.dialStorageKey) ?? "") ?? .classic
+        dialStyle = SpeedometerDialStyle.curated(SpeedometerDialStyle(rawValue: defaults.string(forKey: Self.dialStorageKey) ?? "") ?? .classic)
         defaults.removeObject(forKey: Self.legacyCustomColorsStorageKey)
     }
 

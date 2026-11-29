@@ -12,15 +12,13 @@ enum SpeedometerStyle {
 }
 
 private enum MainTab: Hashable {
-    case speedometer
-    case acceleration
+    case drive
     case history
     case settings
 }
 
 struct ContentView: View {
     @ObservedObject private var appearance = AppAppearance.shared
-    @ObservedObject private var dashboardLayout = AppDashboardLayout.shared
     @StateObject private var model = SpeedometerModel()
     @StateObject private var driveHistoryStore = DriveHistoryStore.shared
     @AppStorage("speedometer.selectedRange") private var selectedRange = 50
@@ -35,8 +33,9 @@ struct ContentView: View {
     @State private var showingResetConfirmation = false
     @State private var showsActiveDriveMap = false
     @State private var showsDriveMode = false
+    @State private var showsAccelerationTest = false
     @State private var pendingActiveDriveMapRequest = false
-    @State private var selectedTab: MainTab = .speedometer
+    @State private var selectedTab: MainTab = .drive
     @Namespace private var rangeSelectionNamespace
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -70,7 +69,7 @@ struct ContentView: View {
         .animation(VeluraMotion.animation(VeluraMotion.tabChange, reduceMotion: reduceMotion), value: hasCompletedFirstLaunchSetup)
         .onOpenURL { url in
             guard url.scheme == "velura", url.host == "drive", url.path == "/active" else { return }
-            selectedTab = .speedometer
+            selectedTab = .drive
             if model.isDriveStorageLoading {
                 pendingActiveDriveMapRequest = true
             } else {
@@ -143,12 +142,8 @@ struct ContentView: View {
 
     private var mainTabInterface: some View {
         TabView(selection: $selectedTab) {
-            Tab("Speed", systemImage: "speedometer", value: MainTab.speedometer) {
-                speedometerScreen
-            }
-
-            Tab("Test", systemImage: "stopwatch", value: MainTab.acceleration) {
-                accelerationScreen
+            Tab("Drive", systemImage: "speedometer", value: MainTab.drive) {
+                driveScreen
             }
 
             Tab("Drives", systemImage: "clock.arrow.circlepath", value: MainTab.history) {
@@ -165,7 +160,7 @@ struct ContentView: View {
         }
         .tint(SpeedometerStyle.accent)
         .toolbarVisibility(.visible, for: .tabBar)
-        .tabBarMinimizeBehavior(.automatic)
+        .tabBarMinimizeBehavior(.onScrollDown)
         .animation(VeluraMotion.animation(VeluraMotion.tabChange, reduceMotion: reduceMotion), value: selectedTab)
         .preferredColorScheme(appearance.preferredColorScheme)
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -253,17 +248,14 @@ struct ContentView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var speedometerScreen: some View {
-        SpeedDashboardView(
+    private var driveScreen: some View {
+        DriveView(
             model: model,
-            dialStyle: appearance.dialStyle,
-            displayScale: DashboardDisplayScale(rawValue: dashboardDisplayScaleRawValue) ?? .standard,
-            usesMiles: usesMiles,
             rangeMaximum: rangeMaximum,
-            showsGPSStatus: showsGPSStatus,
             onResetRequested: { showingResetConfirmation = true },
             onOpenActiveRoute: { showsActiveDriveMap = true },
-            onOpenDriveMode: { showsDriveMode = true }
+            onOpenDriveMode: { showsDriveMode = true },
+            onOpenTest: { showsAccelerationTest = true }
         )
         .confirmationDialog("Reset this drive?", isPresented: $showingResetConfirmation, titleVisibility: .visible) {
             Button("Reset drive", role: .destructive) {
@@ -273,10 +265,16 @@ struct ContentView: View {
         } message: {
             Text("Your top speed, distance and drive time will be cleared.")
         }
-    }
-
-    private var accelerationScreen: some View {
-        AccelerationTestView(model: model)
+        .sheet(isPresented: $showsAccelerationTest) {
+            NavigationStack {
+                AccelerationTestView(model: model)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Done") { showsAccelerationTest = false }
+                        }
+                    }
+            }
+        }
     }
 
     private var settingsScreen: some View {
@@ -291,9 +289,7 @@ struct ContentView: View {
                         keepScreenAwakeSetting
                         gpsStatusSetting
                         rangePicker
-                        dashboardDisplayScaleSetting
                         appearanceSection
-                        DashboardLayoutSettingsSection(layout: dashboardLayout)
                     }
                     .padding(.horizontal, geometry.size.width < 380 ? 16 : 22)
                     .padding(.top, 8)
@@ -445,7 +441,7 @@ struct ContentView: View {
                     .tracking(1.1)
                     .foregroundStyle(SpeedometerStyle.secondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 200 : 104), spacing: 8)], spacing: 8) {
-                    ForEach(SpeedometerDialStyle.allCases) { style in
+                    ForEach(SpeedometerDialStyle.curated) { style in
                         dialOption(style)
                     }
                 }
@@ -536,7 +532,7 @@ struct ContentView: View {
                     .dynamicTypeSize(.large)
                     .frame(height: 47)
                 HStack(alignment: .top, spacing: 3) {
-                    Text(style.title)
+                    Text(style.curatedTitle)
                         .modifier(AdaptiveFont(size: 9, weight: .semibold, design: .rounded))
                         .foregroundStyle(SpeedometerStyle.foreground)
                         .fixedSize(horizontal: false, vertical: true)
@@ -558,7 +554,7 @@ struct ContentView: View {
             }
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
-        .accessibilityLabel("\(style.title) speedometer dial")
+        .accessibilityLabel("\(style.curatedTitle) speedometer dial")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

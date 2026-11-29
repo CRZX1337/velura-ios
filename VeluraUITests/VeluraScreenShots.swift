@@ -31,6 +31,18 @@ final class VeluraScreenShots: XCTestCase {
         ]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+
+        // The simulator's TCC grant is applied after install, but a fresh runner can still
+        // surface the system alert. Handle it directly so the tour never captures a dialog.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow While Using App", "Allow Once", "Allow"] {
+            let button = springboard.buttons[label]
+            if button.waitForExistence(timeout: 3) {
+                button.tap()
+                break
+            }
+        }
+
         // Let glass settle and the first location fix arrive.
         sleep(3)
     }
@@ -41,7 +53,10 @@ final class VeluraScreenShots: XCTestCase {
         capture("02-drive-mode")
         closeDriveMode()
 
-        if tapTab("Test") { capture("03-acceleration") }
+        if openAccelerationTest() {
+            capture("03-acceleration")
+            closeAccelerationTest()
+        }
         if tapTab("Drives") { capture("04-drives") }
         if tapTab("Settings") {
             capture("05-settings-top")
@@ -52,7 +67,7 @@ final class VeluraScreenShots: XCTestCase {
             sleep(1)
             capture("07-settings-bottom")
         }
-        if tapTab("Speed") { capture("08-speed-after-tour") }
+        if tapTab("Drive") { capture("08-speed-after-tour") }
     }
 
     func testCaptureActiveDrive() throws {
@@ -61,6 +76,10 @@ final class VeluraScreenShots: XCTestCase {
             start.tap()
             sleep(4)
         }
+        XCTAssertTrue(
+            app.buttons["Pause"].firstMatch.waitForExistence(timeout: 8),
+            "Drive did not enter the active state; location authorization is missing."
+        )
         capture("10-speed-active-drive")
         if tapTab("Drives") { capture("11-drives-with-record") }
     }
@@ -102,6 +121,22 @@ final class VeluraScreenShots: XCTestCase {
         let close = app.buttons["Exit Drive Mode"].firstMatch
         if close.waitForExistence(timeout: 6) {
             close.tap()
+            sleep(2)
+        }
+    }
+
+    private func openAccelerationTest() -> Bool {
+        let trigger = app.buttons["0–100"].firstMatch
+        guard trigger.waitForExistence(timeout: 6) else { return false }
+        trigger.tap()
+        sleep(2)
+        return true
+    }
+
+    private func closeAccelerationTest() {
+        let done = app.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 6) {
+            done.tap()
             sleep(2)
         }
     }
