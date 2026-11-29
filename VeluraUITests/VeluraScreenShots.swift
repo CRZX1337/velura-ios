@@ -51,6 +51,21 @@ final class VeluraScreenShots: XCTestCase {
         sleep(3)
     }
 
+    func testCaptureOnboarding() throws {
+        app.terminate()
+        app.launchArguments = ["-uiOnboarding"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        sleep(2)
+
+        capture("00-onboarding-welcome")
+        let cont = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(cont.waitForExistence(timeout: 8), "Onboarding continue button missing.")
+        cont.tap()
+        sleep(2)
+        capture("00-onboarding-location")
+    }
+
     func testCaptureTour() throws {
         XCTAssertTrue(
             app.buttons["Start drive"].firstMatch.waitForExistence(timeout: 10),

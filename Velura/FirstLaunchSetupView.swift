@@ -2,6 +2,10 @@ import CoreLocation
 import SwiftUI
 import UIKit
 
+// Two steps, one decision each: what Velura is, then location access.
+// No feature-card wall, no custom glass chrome — the only controls are the
+// system glass button styles.
+
 struct FirstLaunchSetupView: View {
     @ObservedObject var model: SpeedometerModel
     let onContinue: () -> Void
@@ -10,12 +14,9 @@ struct FirstLaunchSetupView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hasAppeared = false
 
-    private var background: Color { appearance.background }
-    private var foreground: Color { appearance.foreground }
-    private var cyan: Color { appearance.accent }
-    private var secondary: Color { appearance.secondary }
+    @State private var step = 0
+    @State private var hasAppeared = false
 
     private var isLocationAuthorized: Bool {
         model.authorizationStatus == .authorizedAlways || model.authorizationStatus == .authorizedWhenInUse
@@ -25,86 +26,52 @@ struct FirstLaunchSetupView: View {
         model.authorizationStatus == .denied || model.authorizationStatus == .restricted
     }
 
-    private var locationTitle: String {
-        switch model.authorizationStatus {
-        case .authorizedAlways, .authorizedWhenInUse:
-            "Location is enabled"
-        case .denied:
-            "Location access is off"
-        case .restricted:
-            "Location access is restricted"
-        case .notDetermined:
-            "Needed for live speed, trip distance and recorded routes."
-        @unknown default:
-            "Location access is unavailable"
-        }
-    }
-
-    private var locationDetail: String? {
-        switch model.authorizationStatus {
-        case .authorizedAlways, .authorizedWhenInUse:
-            "Live speed and trip details are ready. Location is used while a drive is active."
-        case .denied:
-            "Open Settings to enable live speed, trip distance and recorded routes."
-        case .restricted:
-            "Location is restricted on this device. You can continue without it."
-        case .notDetermined:
-            nil
-        @unknown default:
-            "You can continue without location and change access later in Settings."
-        }
-    }
-
-    private var primaryActionTitle: String {
-        if isLocationAuthorized { return "Continue" }
-        if needsSettings { return "Open Settings" }
-        return "Enable location"
+    private var motion: Animation {
+        reduceMotion ? .smooth(duration: 0.18) : VeluraMotion.morph
     }
 
     var body: some View {
         ZStack {
-            VeluraAmbientBackdrop(intensity: 0.22, isWarning: needsSettings, isActive: isLocationAuthorized)
+            VeluraAmbientBackdrop(
+                intensity: 0.2,
+                isWarning: needsSettings,
+                isActive: isLocationAuthorized
+            )
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 8) {
-                    brandMark
-                    welcomeHeader
-                    featureCard(
-                        symbol: "speedometer",
-                        title: "Live speed",
-                        detail: "Measure speed from GPS during an active drive."
-                    )
-                    featureCard(
-                        symbol: "point.3.connected.trianglepath.dotted",
-                        title: "Trip details",
-                        detail: "Save distance, top speed and route on this device."
-                    )
-                    featureCard(
-                        symbol: "shield",
-                        title: "Your privacy",
-                        detail: "Location is used only during drives you start. Updates may continue in the background, but iOS interruptions or force-quitting can stop tracking."
-                    )
-                    locationAccessCard
-                    Text("You can change location access anytime in Settings.")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 1)
+            VStack(spacing: 0) {
+                brandMark
+                    .padding(.top, 10)
+
+                Spacer(minLength: 20)
+
+                Group {
+                    if step == 0 {
+                        welcome
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .leading).combined(with: .opacity),
+                                removal: .move(edge: .leading).combined(with: .opacity)
+                            ))
+                    } else {
+                        location
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .trailing).combined(with: .opacity),
+                                removal: .move(edge: .trailing).combined(with: .opacity)
+                            ))
+                    }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 16)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
-                // Glass materializes, it does not fade: the entrance moves and scales,
-                // never drops alpha (a partially transparent ancestor kills refraction).
-                .offset(y: hasAppeared || reduceMotion ? 0 : 14)
-                .scaleEffect(hasAppeared || reduceMotion ? 1 : 0.98, anchor: .center)
-                .animation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion), value: hasAppeared)
+                .frame(maxWidth: 520)
+
+                Spacer(minLength: 24)
+
+                footer
             }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 18)
+            .opacity(hasAppeared ? 1 : 0)
+            .offset(y: hasAppeared || reduceMotion ? 0 : 12)
+            .animation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion), value: hasAppeared)
         }
         .preferredColorScheme(appearance.preferredColorScheme)
-        .animation(VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion), value: model.authorizationStatus)
         .onAppear {
             model.refreshLocationAuthorizationStatus()
             withAnimation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion)) {
@@ -118,153 +85,147 @@ struct FirstLaunchSetupView: View {
         }
     }
 
+    // MARK: - Brand
+
     private var brandMark: some View {
-        VStack(spacing: 6) {
-            OnboardingSpeedometerMark()
-                .stroke(cyan, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                .frame(width: 36, height: 28)
-                .shadow(color: cyan.opacity(0.42), radius: 10)
+        VStack(spacing: 8) {
+            Image(systemName: "gauge.with.dots.needle.67percent")
+                .font(.system(size: 30, weight: .medium))
+                .foregroundStyle(SpeedometerStyle.accent)
+                .symbolRenderingMode(.hierarchical)
                 .accessibilityHidden(true)
+
             Text("VELURA")
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .tracking(6)
-                .foregroundStyle(foreground.opacity(0.94))
-                .padding(.leading, 6)
+                .font(.system(size: 12, weight: .semibold))
+                .tracking(5)
+                .foregroundStyle(SpeedometerStyle.foreground.opacity(0.85))
+                .padding(.leading, 5)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 4)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Velura")
     }
 
-    private var welcomeHeader: some View {
-        VStack(spacing: 6) {
-            Text("GETTING STARTED")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .tracking(1.2)
-                .foregroundStyle(secondary)
-            Text("Welcome to Velura")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .tracking(-0.6)
-                .foregroundStyle(foreground)
-                .minimumScaleFactor(0.78)
-                .lineLimit(1)
-            Text("Set up your speedometer in seconds.")
-                .font(.system(size: 15, weight: .regular, design: .rounded))
-                .foregroundStyle(secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 0)
-        .accessibilityElement(children: .combine)
-    }
+    // MARK: - Step 1
 
-    private func featureCard(symbol: String, title: String, detail: String) -> some View {
-        HStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(cyan.opacity(0.08))
-                Image(systemName: symbol)
-                    .font(.system(size: 27, weight: .medium))
-                    .foregroundStyle(cyan)
-                    .shadow(color: cyan.opacity(0.28), radius: 9)
-            }
-            .frame(width: 56, height: 56)
-            .overlay {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .stroke(cyan.opacity(0.12), lineWidth: 1)
-            }
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Know your drive.")
+                .font(.system(size: 40, weight: .bold))
+                .tracking(-1.2)
+                .foregroundStyle(SpeedometerStyle.foreground)
+                .fixedSize(horizontal: false, vertical: true)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(foreground)
-                Text(detail)
-                    .font(.system(size: 13, weight: .regular, design: .rounded))
-                    .foregroundStyle(secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            Text("Live speed, saved routes and a cockpit built for the road — measured from GPS, stored on this iPhone.")
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(SpeedometerStyle.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 18) {
+                fact("speedometer", "Speed")
+                fact("map", "Routes")
+                fact("chart.line.uptrend.xyaxis", "Insights")
             }
-            Spacer(minLength: 0)
+            .padding(.top, 2)
+
+            Button {
+                advance()
+            } label: {
+                Text("Continue")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 54)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(SpeedometerStyle.accent)
+            .padding(.top, 6)
         }
-        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .veluraContentCard(cornerRadius: 23)
+    }
+
+    private func fact(_ symbol: String, _ title: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(SpeedometerStyle.accent)
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(SpeedometerStyle.secondary)
+        }
         .accessibilityElement(children: .combine)
     }
 
-    private var locationAccessCard: some View {
-        VStack(spacing: 9) {
-            Text("LOCATION ACCESS")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .tracking(1.2)
-                .foregroundStyle(secondary)
+    // MARK: - Step 2
 
-            ZStack {
-                Circle().stroke(cyan.opacity(0.05), lineWidth: 1).frame(width: 84, height: 84)
-                Circle().stroke(cyan.opacity(0.08), lineWidth: 1).frame(width: 68, height: 68)
-                Circle()
-                    .fill(cyan.opacity(0.08))
-                    .frame(width: 54, height: 54)
-                    .overlay {
-                        Circle().stroke(cyan.opacity(0.16), lineWidth: 1)
-                    }
-                Image(systemName: needsSettings ? "location.slash" : "location")
-                    .font(.system(size: 26, weight: .medium))
-                    .foregroundStyle(cyan)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .accessibilityHidden(true)
+    private var location: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: needsSettings ? "location.slash" : "location.circle")
+                .font(.system(size: 46, weight: .light))
+                .foregroundStyle(needsSettings ? SpeedometerStyle.warning : SpeedometerStyle.accent)
+                .symbolRenderingMode(.hierarchical)
+                .contentTransition(.symbolEffect(.replace))
+                .accessibilityHidden(true)
 
-            VStack(spacing: 5) {
-                if let locationDetail {
-                    Text(locationTitle)
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(foreground)
-                    Text(locationDetail)
-                        .font(.system(size: 13, weight: .regular, design: .rounded))
-                        .foregroundStyle(secondary)
-                } else {
-                    Text(locationTitle)
-                        .font(.system(size: 14, weight: .medium, design: .rounded))
-                        .foregroundStyle(secondary)
-                }
-            }
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(minHeight: 44)
+            Text("Location, only while driving.")
+                .font(.system(size: 32, weight: .bold))
+                .tracking(-0.8)
+                .foregroundStyle(SpeedometerStyle.foreground)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(locationDetail)
+                .font(.system(size: 16, weight: .regular))
+                .foregroundStyle(SpeedometerStyle.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: 10) {
                 Button(action: handlePrimaryAction) {
-                    Text(primaryActionTitle)
-                        .modifier(AdaptiveFont(size: 16, weight: .semibold, design: .rounded))
+                    Text(primaryTitle)
+                        .font(.system(size: 17, weight: .semibold))
                         .frame(maxWidth: .infinity)
-                        .frame(minHeight: 52)
+                        .frame(minHeight: 54)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(cyan)
-                .accessibilityHint(primaryActionHint)
+                .tint(isLocationAuthorized ? SpeedometerStyle.mint : SpeedometerStyle.accent)
+                .accessibilityHint(primaryHint)
 
                 Button(action: onContinue) {
-                    Text("Continue without location")
-                        .modifier(AdaptiveFont(size: 15, weight: .semibold, design: .rounded))
+                    Text("Not now")
+                        .font(.system(size: 16, weight: .medium))
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 48)
                 }
                 .buttonStyle(.glass)
             }
+            .padding(.top, 4)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .veluraContentCard(cornerRadius: 25)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .animation(VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion), value: model.authorizationStatus)
-        .accessibilityElement(children: .contain)
     }
 
-    private var primaryActionHint: String {
-        if isLocationAuthorized { return "Continue to Velura" }
-        if needsSettings { return "Open iOS Settings to change location access" }
-        return "Requests permission to use location while a drive is active"
+    private var locationDetail: String {
+        switch model.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            "Location is on. Velura measures speed and distance only while a drive you started is active."
+        case .denied:
+            "Location is off. Open Settings to allow it, or continue without live speed and route recording."
+        case .restricted:
+            "Location is restricted on this device. You can still continue without it."
+        case .notDetermined:
+            "Velura uses your location to measure speed and distance. It is only read while a drive is active and never leaves this iPhone."
+        @unknown default:
+            "You can continue without location and change access later in Settings."
+        }
+    }
+
+    private var primaryTitle: String {
+        if isLocationAuthorized { return "Start driving" }
+        if needsSettings { return "Open Settings" }
+        return "Enable location"
+    }
+
+    private var primaryHint: String {
+        if isLocationAuthorized { return "Continues to Velura" }
+        if needsSettings { return "Opens iOS Settings to change location access" }
+        return "Requests location access while a drive is active"
     }
 
     private func handlePrimaryAction() {
@@ -277,24 +238,30 @@ struct FirstLaunchSetupView: View {
             model.requestLocationAuthorization()
         }
     }
-}
 
-private struct OnboardingSpeedometerMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        let center = CGPoint(x: rect.midX, y: rect.midY + rect.height * 0.22)
-        let radius = min(rect.width, rect.height) * 0.44
-        var path = Path()
-        path.addArc(
-            center: center,
-            radius: radius,
-            startAngle: .degrees(200),
-            endAngle: .degrees(340),
-            clockwise: false
-        )
-        let angle = -CGFloat.pi / 3
-        let tip = CGPoint(x: center.x + cos(angle) * radius * 0.64, y: center.y + sin(angle) * radius * 0.64)
-        path.move(to: center)
-        path.addLine(to: tip)
-        return path
+    // MARK: - Footer
+
+    private var footer: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(0..<2, id: \.self) { index in
+                    Capsule()
+                        .fill(index == step ? SpeedometerStyle.accent : SpeedometerStyle.foreground.opacity(0.18))
+                        .frame(width: index == step ? 18 : 6, height: 6)
+                }
+            }
+            .animation(motion, value: step)
+            .accessibilityHidden(true)
+
+            Text("Your drives stay on this iPhone.")
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(SpeedometerStyle.secondary.opacity(0.85))
+        }
+    }
+
+    private func advance() {
+        withAnimation(motion) {
+            step = 1
+        }
     }
 }

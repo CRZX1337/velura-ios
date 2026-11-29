@@ -282,26 +282,52 @@ struct ContentView: View {
     }
 
     private var settingsScreen: some View {
-        GeometryReader { geometry in
-            ZStack {
-                VeluraAmbientBackdrop(intensity: 0.14, isWarning: false, isActive: model.isSessionActive)
+        Form {
+            Section("Drive") {
+                Picker("Units", selection: $usesMiles) {
+                    Text("km/h").tag(false)
+                    Text("mph").tag(true)
+                }
+                .pickerStyle(.segmented)
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 18) {
-                        unitSetting
-                        speedWarningSetting
-                        keepScreenAwakeSetting
-                        gpsStatusSetting
-                        rangePicker
-                        appearanceSection
-                    }
-                    .padding(.horizontal, geometry.size.width < 380 ? 16 : 22)
-                    .padding(.top, 8)
-                    .padding(.bottom, 28)
-                    .frame(maxWidth: 520)
-                    .frame(maxWidth: .infinity)
+                Toggle("Keep screen awake", isOn: $keepScreenAwake)
+                Toggle("Speed warning", isOn: $overspeedWarningEnabled)
+
+                if overspeedWarningEnabled {
+                    warningThresholdRow
                 }
             }
+
+            Section("Display") {
+                Toggle("GPS status", isOn: $showsGPSStatus)
+
+                NavigationLink {
+                    rangeSettingsPage
+                } label: {
+                    LabeledContent("Dial range", value: "0–\(Int(rangeMaximum)) \(unit)")
+                }
+
+                NavigationLink {
+                    appearanceSettingsPage
+                } label: {
+                    LabeledContent(
+                        "Appearance",
+                        value: "\(appearance.theme.title) · \(appearance.dialStyle.curatedTitle)"
+                    )
+                }
+            }
+
+            Section {
+                LabeledContent("Version", value: appVersion)
+            } header: {
+                Text("About")
+            } footer: {
+                Text("Location is used only while a drive is active. Speed is calculated from GPS and is an estimate.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background {
+            VeluraAmbientBackdrop(intensity: 0.14, isWarning: false, isActive: model.isSessionActive)
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
@@ -310,6 +336,68 @@ struct ContentView: View {
         .sensoryFeedback(.selection, trigger: appearance.theme)
         .sensoryFeedback(.selection, trigger: appearance.dialStyle)
         .sensoryFeedback(.selection, trigger: selectedRange)
+    }
+
+    private var warningThresholdRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Warning at")
+                Spacer()
+                Text("\(Int(displayedWarningThreshold.rounded())) \(unit)")
+                    .foregroundStyle(SpeedometerStyle.secondary)
+                    .monospacedDigit()
+            }
+
+            Slider(
+                value: Binding(
+                    get: { displayedWarningThreshold },
+                    set: { overspeedThresholdKmh = usesMiles ? $0 / 0.621371 : $0 }
+                ),
+                in: warningThresholdRange,
+                step: usesMiles ? 5.0 * 0.621371 : 5.0
+            )
+            .tint(SpeedometerStyle.warning)
+            .accessibilityLabel("Overspeed warning threshold in \(unit)")
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var rangeSettingsPage: some View {
+        ScrollView(showsIndicators: false) {
+            rangePicker
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+        }
+        .background {
+            VeluraAmbientBackdrop(intensity: 0.12)
+        }
+        .navigationTitle("Dial range")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+    }
+
+    private var appearanceSettingsPage: some View {
+        ScrollView(showsIndicators: false) {
+            appearanceSection
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+        }
+        .background {
+            VeluraAmbientBackdrop(intensity: 0.12)
+        }
+        .navigationTitle("Appearance")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+    }
+
+    private var appVersion: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
+        return "\(version) (\(build))"
     }
 
     private var keepScreenAwakeSetting: some View {
