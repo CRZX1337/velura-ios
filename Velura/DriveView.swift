@@ -185,7 +185,7 @@ struct DriveView: View {
 
     private var metricDivider: some View {
         Rectangle()
-            .fill(SpeedometerStyle.foreground.opacity(0.14))
+            .fill(SpeedometerStyle.foreground.opacity(0.18))
             .frame(width: 1, height: 30)
             .padding(.horizontal, 6)
     }
@@ -281,14 +281,12 @@ struct DriveView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .contentTransition(.opacity)
             }
-            .foregroundStyle(primaryForeground)
+            .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 58)
-            .contentShape(Capsule())
-            .veluraGlassCapsule(tint: primaryTint, interactive: true)
-            .glassEffectID("primary", in: controlsNamespace)
         }
-        .buttonStyle(VeluraGlassPressButtonStyle())
+        .buttonStyle(.glassProminent)
+        .tint(SpeedometerStyle.deepAccent)
         .disabled(model.isDriveStorageLoading || model.isFinishingSession)
         .accessibilityHint(model.isSessionActive ? "Pauses GPS tracking and drive statistics" : "Starts or resumes GPS speed and trip tracking")
     }
@@ -329,14 +327,6 @@ struct DriveView: View {
     private var primarySymbol: String {
         if model.isSessionActive { return "pause.fill" }
         return "play.fill"
-    }
-
-    private var primaryTint: Color? {
-        SpeedometerStyle.accent.opacity(model.isSessionActive ? 0.16 : 0.26)
-    }
-
-    private var primaryForeground: Color {
-        SpeedometerStyle.foreground
     }
 
     private var safetyNote: some View {

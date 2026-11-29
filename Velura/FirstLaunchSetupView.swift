@@ -128,6 +128,14 @@ struct FirstLaunchSetupView: View {
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            HStack(spacing: 7) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                Text("Your drives stay on this iPhone.")
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .foregroundStyle(SpeedometerStyle.secondary.opacity(0.95))
+
             HStack(spacing: 18) {
                 fact("speedometer", "Speed")
                 fact("map", "Routes")
@@ -136,7 +144,7 @@ struct FirstLaunchSetupView: View {
             .padding(.top, 2)
 
             VeluraGauge(
-                speed: 0,
+                speed: 48,
                 maximum: 100,
                 unit: "km/h",
                 style: .arc,
@@ -159,10 +167,6 @@ struct FirstLaunchSetupView: View {
             .tint(SpeedometerStyle.deepAccent)
             .padding(.top, 6)
 
-            Text("Your drives stay on this iPhone.")
-                .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(SpeedometerStyle.secondary.opacity(0.9))
-                .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
