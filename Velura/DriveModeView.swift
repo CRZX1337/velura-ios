@@ -9,19 +9,23 @@ enum DriveModeLayout: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Cockpit and Map are the two product layouts. Modern stays decodable for
+    /// existing installs and is mapped to Cockpit.
+    static var visibleCases: [DriveModeLayout] { [.classic, .navigation] }
+
     var title: String {
         switch self {
-        case .classic: "Classic"
-        case .modern: "Modern"
+        case .classic: "Cockpit"
+        case .modern: "Cockpit"
         case .navigation: "Map"
         }
     }
 
     var fullTitle: String {
         switch self {
-        case .classic: "Classic Cockpit"
-        case .modern: "Modern Dashboard"
-        case .navigation: "Navigation Cockpit"
+        case .classic: "Cockpit"
+        case .modern: "Cockpit"
+        case .navigation: "Map"
         }
     }
 
@@ -50,7 +54,7 @@ struct DriveModeView: View {
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
     @AppStorage("speedometer.selectedRange") private var selectedRange = 100
     @AppStorage("speedometer.customRange") private var customRange = 160
-    @AppStorage("speedometer.driveMode.layout") private var layoutRawValue = DriveModeLayout.modern.rawValue
+    @AppStorage("speedometer.driveMode.layout") private var layoutRawValue = DriveModeLayout.classic.rawValue
     @AppStorage("speedometer.driveMode.showsMediaWidget") private var showsMediaWidget = false
     @AppStorage("speedometer.driveMode.destination") private var savedDestination = ""
 
@@ -73,7 +77,8 @@ struct DriveModeView: View {
     let onClose: () -> Void
 
     private var selectedLayout: DriveModeLayout {
-        DriveModeLayout(rawValue: layoutRawValue) ?? .modern
+        let layout = DriveModeLayout(rawValue: layoutRawValue) ?? .classic
+        return layout == .modern ? .classic : layout
     }
 
     private var conversion: Double { usesMiles ? 0.621371 : 1 }
@@ -310,7 +315,7 @@ struct DriveModeView: View {
 
     private var layoutSwitcher: some View {
         HStack(spacing: 3) {
-            ForEach(DriveModeLayout.allCases) { layout in
+            ForEach(DriveModeLayout.visibleCases) { layout in
                 let isSelected = selectedLayout == layout
                 Button {
                     withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) {
@@ -1053,22 +1058,16 @@ struct DriveModeView: View {
                     HStack(spacing: 10) {
                         Image(systemName: model.isSessionActive ? "pause.fill" : "play.fill")
                             .modifier(AdaptiveFont(size: 17, weight: .bold))
-                            .foregroundStyle(SpeedometerStyle.accent)
                             .contentTransition(.symbolEffect(.replace))
                         Text(model.isSessionActive ? "Pause" : (model.hasUnfinishedSession ? "Resume" : "Start drive"))
                             .modifier(AdaptiveFont(size: 16, weight: .semibold))
-                            .foregroundStyle(SpeedometerStyle.foreground)
                     }
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: isLandscape ? 50 : 56)
-                    .contentShape(Capsule())
-                    .veluraGlassCapsule(
-                        tint: SpeedometerStyle.accent.opacity(0.24),
-                        interactive: true
-                    )
-                    .glassEffectID("cockpit-primary-action", in: cockpitActionsNamespace)
                 }
-                .buttonStyle(VeluraGlassPressButtonStyle())
+                .buttonStyle(.glassProminent)
+                .tint(SpeedometerStyle.deepAccent)
                 .disabled(model.isDriveStorageLoading || model.isFinishingSession)
 
                 if model.hasUnfinishedSession {
@@ -1077,12 +1076,12 @@ struct DriveModeView: View {
                     } label: {
                         Label("Finish", systemImage: "stop.fill")
                             .modifier(AdaptiveFont(size: 15, weight: .semibold))
-                            .foregroundStyle(SpeedometerStyle.warning)
+                            .foregroundStyle(.white)
                             .padding(.horizontal, 20)
                             .frame(minHeight: isLandscape ? 50 : 56)
                             .contentShape(Capsule())
                             .veluraGlassCapsule(
-                                tint: SpeedometerStyle.warning.opacity(0.18),
+                                tint: SpeedometerStyle.warning.opacity(0.55),
                                 interactive: true
                             )
                             .glassEffectID("cockpit-finish-action", in: cockpitActionsNamespace)

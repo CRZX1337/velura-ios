@@ -166,6 +166,12 @@ struct ContentView: View {
         .tint(SpeedometerStyle.accent)
         .toolbarVisibility(.visible, for: .tabBar)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .tabViewBottomAccessory(isEnabled: model.isSessionActive || model.hasUnfinishedSession) {
+            ActiveDriveAccessory(model: model) {
+                selectedTab = .drive
+                showsDriveMode = true
+            }
+        }
         .animation(VeluraMotion.animation(VeluraMotion.tabChange, reduceMotion: reduceMotion), value: selectedTab)
         .preferredColorScheme(appearance.preferredColorScheme)
         .safeAreaInset(edge: .top, spacing: 0) {

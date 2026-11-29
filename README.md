@@ -12,7 +12,7 @@ Velura is a native iOS speedometer and driving companion. It combines a live GPS
 
 ## Requirements
 
-- iOS 26.0 or later
+- iOS 26.1 or later
 - Xcode with the iOS 26 SDK or later
 - An iPhone with Location Services for live GPS measurements; route maps and drive recording are most useful on a real device
 
