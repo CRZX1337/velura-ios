@@ -134,7 +134,8 @@ struct VeluraGauge: View {
     private func label(value: Double, center: CGPoint, radius: CGFloat, lineWidth: CGFloat) -> some View {
         let fraction = maximum > 0 ? value / maximum : 0
         let angle = Angle.degrees(135 + 270 * fraction)
-        let position = point(center: center, radius: radius - lineWidth * 1.35, angle: angle)
+        let inset = value >= maximum ? lineWidth * 2.0 : lineWidth * 1.35
+        let position = point(center: center, radius: radius - inset, angle: angle)
 
         return Text("\(Int(value.rounded()))")
             .font(.system(size: 12, weight: .medium))
@@ -156,7 +157,7 @@ struct VeluraGauge: View {
         var values: [Double] = []
         var value = 0.0
         while value <= maximum + 0.001 {
-            if value > 0 && value < maximum { values.append(value) }
+            if value > 0 { values.append(value) }
             value += step
         }
         return values

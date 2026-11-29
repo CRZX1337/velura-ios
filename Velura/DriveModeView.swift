@@ -448,8 +448,6 @@ struct DriveModeView: View {
         } else {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    driveStateBanner
-
                     VeluraGauge(
                         speed: displayedSpeed,
                         maximum: rangeMaximum,
