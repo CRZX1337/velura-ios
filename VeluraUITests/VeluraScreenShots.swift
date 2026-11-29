@@ -125,7 +125,19 @@ final class VeluraScreenShots: XCTestCase {
         confirm.tap()
         sleep(3)
 
-        if tapTab("Drives") { capture("12-drives-with-record") } else { XCTFail("Drives tab missing after finish.") }
+        if tapTab("Drives") {
+            capture("12-drives-with-record")
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Drive at")).firstMatch
+            if row.waitForExistence(timeout: 6) {
+                row.tap()
+                sleep(3)
+                capture("13-drive-detail")
+            } else {
+                XCTFail("Saved drive row missing.")
+            }
+        } else {
+            XCTFail("Drives tab missing after finish.")
+        }
     }
 
     // MARK: - Helpers
