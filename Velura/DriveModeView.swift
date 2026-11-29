@@ -94,6 +94,17 @@ struct DriveModeView: View {
         return min(max(displayedSpeed / rangeMaximum, 0), 1)
     }
 
+    private var gaugeStyle: VeluraGaugeStyle {
+        switch appearance.dialStyle {
+        case .minimal, .twinRing, .segmentedRing:
+            .ring
+        case .digitalHUD, .verticalBar:
+            .digital
+        default:
+            .arc
+        }
+    }
+
     private var routeSegments: [[CLLocationCoordinate2D]] {
         var segments: [[CLLocationCoordinate2D]] = []
         var currentSegmentIndex: Int?
@@ -331,7 +342,7 @@ struct DriveModeView: View {
                                 .lineLimit(1)
                         }
                     }
-                    .foregroundStyle(isSelected ? SpeedometerStyle.accentForeground : SpeedometerStyle.secondary)
+                    .foregroundStyle(isSelected ? SpeedometerStyle.accentForeground : SpeedometerStyle.foreground.opacity(0.78))
                     .padding(.horizontal, 11)
                     .frame(minHeight: 38)
                     .background {
@@ -413,14 +424,11 @@ struct DriveModeView: View {
 
         if isLandscape {
             HStack(spacing: 18) {
-                SpeedometerGauge(
+                VeluraGauge(
                     speed: displayedSpeed,
                     maximum: rangeMaximum,
-                    dialStyle: appearance.dialStyle == .digitalHUD || appearance.dialStyle == .verticalBar
-                        ? .classic
-                        : appearance.dialStyle,
-                    displayScale: .prominent,
                     unit: speedUnit,
+                    style: gaugeStyle,
                     isOverspeed: model.isOverspeedWarningActive
                 )
                 .frame(maxWidth: size.width * 0.48, maxHeight: .infinity)
@@ -446,17 +454,14 @@ struct DriveModeView: View {
                 VStack(spacing: 16) {
                     driveStateBanner
 
-                    SpeedometerGauge(
+                    VeluraGauge(
                         speed: displayedSpeed,
                         maximum: rangeMaximum,
-                        dialStyle: appearance.dialStyle == .digitalHUD || appearance.dialStyle == .verticalBar
-                            ? .classic
-                            : appearance.dialStyle,
-                        displayScale: .prominent,
                         unit: speedUnit,
+                        style: gaugeStyle,
                         isOverspeed: model.isOverspeedWarningActive
                     )
-                    .frame(height: min(max(size.height * 0.37, 230), 330))
+                    .frame(height: min(max(size.height * 0.34, 220), 300))
 
                     LazyVGrid(
                         columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
@@ -1336,8 +1341,8 @@ struct DriveModeView: View {
     private func cockpitMetricTile(title: String, value: String, accent: Color? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .modifier(AdaptiveFont(size: 10, weight: .bold))
-                .tracking(0.9)
+                .modifier(AdaptiveFont(size: 11, weight: .semibold))
+                .tracking(0.6)
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
