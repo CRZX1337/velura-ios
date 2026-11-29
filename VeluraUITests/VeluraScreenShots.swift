@@ -51,12 +51,13 @@ final class VeluraScreenShots: XCTestCase {
         sleep(3)
     }
 
-    func testCaptureAllScreens() throws {
+    func testCaptureTour() throws {
         XCTAssertTrue(
             app.buttons["Start drive"].firstMatch.waitForExistence(timeout: 10),
             "Tour did not land on the Drive screen (onboarding still visible)."
         )
         capture("01-speed")
+
         openDriveMode()
         capture("02-drive-mode")
         closeDriveMode()
@@ -64,8 +65,12 @@ final class VeluraScreenShots: XCTestCase {
         if openAccelerationTest() {
             capture("03-acceleration")
             closeAccelerationTest()
+        } else {
+            XCTFail("Acceleration sheet did not open.")
         }
-        if tapTab("Drives") { capture("04-drives") }
+
+        if tapTab("Drives") { capture("04-drives") } else { XCTFail("Drives tab missing.") }
+
         if tapTab("Settings") {
             capture("05-settings-top")
             app.swipeUp()
@@ -74,33 +79,32 @@ final class VeluraScreenShots: XCTestCase {
             app.swipeUp()
             sleep(1)
             capture("07-settings-bottom")
+        } else {
+            XCTFail("Settings tab missing.")
         }
-        if tapTab("Drive") { capture("08-speed-after-tour") }
-    }
 
-    func testCaptureActiveDrive() throws {
+        if tapTab("Drive") { capture("08-speed-after-tour") } else { XCTFail("Drive tab missing.") }
+
+        // Active drive and its saved record, in the same launch: no relaunch, no onboarding.
         let start = app.buttons["Start drive"].firstMatch
-        if start.waitForExistence(timeout: 10) {
-            start.tap()
-            sleep(4)
-        }
+        XCTAssertTrue(start.waitForExistence(timeout: 8), "Start drive missing before active capture.")
+        start.tap()
+        sleep(4)
         XCTAssertTrue(
-            app.buttons["Pause"].firstMatch.waitForExistence(timeout: 8),
+            app.buttons["Pause"].firstMatch.waitForExistence(timeout: 10),
             "Drive did not enter the active state; location authorization is missing."
         )
         capture("10-speed-active-drive")
 
-        // Close the drive so the next test does not start behind a recovery dialog.
         let finish = app.buttons["Finish"].firstMatch
-        if finish.waitForExistence(timeout: 6) {
-            finish.tap()
-            let confirm = app.buttons["Finish & save"].firstMatch
-            if confirm.waitForExistence(timeout: 6) {
-                confirm.tap()
-                sleep(3)
-            }
-        }
-        if tapTab("Drives") { capture("11-drives-with-record") }
+        XCTAssertTrue(finish.waitForExistence(timeout: 6), "Finish control missing.")
+        finish.tap()
+        let confirm = app.buttons["Finish & save"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 6), "Finish confirmation missing.")
+        confirm.tap()
+        sleep(3)
+
+        if tapTab("Drives") { capture("11-drives-with-record") } else { XCTFail("Drives tab missing after finish.") }
     }
 
     // MARK: - Helpers
