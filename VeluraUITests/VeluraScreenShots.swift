@@ -110,6 +110,13 @@ final class VeluraScreenShots: XCTestCase {
         )
         capture("10-speed-active-drive")
 
+        if tapTab("Drives") {
+            capture("11-drives-active-accessory")
+            XCTAssertTrue(tapTab("Drive"), "Could not return to Drive after the accessory capture.")
+        } else {
+            XCTFail("Drives tab missing before the accessory capture.")
+        }
+
         let finish = app.buttons["Finish"].firstMatch
         XCTAssertTrue(finish.waitForExistence(timeout: 6), "Finish control missing.")
         finish.tap()
@@ -118,7 +125,7 @@ final class VeluraScreenShots: XCTestCase {
         confirm.tap()
         sleep(3)
 
-        if tapTab("Drives") { capture("11-drives-with-record") } else { XCTFail("Drives tab missing after finish.") }
+        if tapTab("Drives") { capture("12-drives-with-record") } else { XCTFail("Drives tab missing after finish.") }
     }
 
     // MARK: - Helpers

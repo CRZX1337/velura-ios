@@ -166,7 +166,7 @@ struct ContentView: View {
         .tint(SpeedometerStyle.accent)
         .toolbarVisibility(.visible, for: .tabBar)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: model.isSessionActive || model.hasUnfinishedSession) {
+        .tabViewBottomAccessory(isEnabled: selectedTab != .drive && (model.isSessionActive || model.hasUnfinishedSession)) {
             ActiveDriveAccessory(model: model) {
                 selectedTab = .drive
                 showsDriveMode = true
