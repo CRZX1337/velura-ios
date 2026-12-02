@@ -4,19 +4,26 @@ import UIKit
 
 enum DriveModeLayout: String, CaseIterable, Identifiable {
     case classic
-    case modern
     case navigation
 
     var id: String { rawValue }
 
-    /// Cockpit and Map are the two product layouts. Modern stays decodable for
-    /// existing installs and is mapped to Cockpit.
+    /// Cockpit and Map are the two product layouts.
     static var visibleCases: [DriveModeLayout] { [.classic, .navigation] }
+
+    /// "modern" was the retired third layout. Keep it decodable so existing
+    /// installs land on Cockpit instead of falling back to a default silently.
+    init?(rawValue: String) {
+        switch rawValue {
+        case "classic", "modern": self = .classic
+        case "navigation": self = .navigation
+        default: return nil
+        }
+    }
 
     var title: String {
         switch self {
         case .classic: "Cockpit"
-        case .modern: "Cockpit"
         case .navigation: "Map"
         }
     }
@@ -24,7 +31,6 @@ enum DriveModeLayout: String, CaseIterable, Identifiable {
     var fullTitle: String {
         switch self {
         case .classic: "Cockpit"
-        case .modern: "Cockpit"
         case .navigation: "Map"
         }
     }
@@ -32,7 +38,6 @@ enum DriveModeLayout: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .classic: "gauge.with.dots.needle.67percent"
-        case .modern: "square.grid.2x2"
         case .navigation: "map"
         }
     }
@@ -77,8 +82,7 @@ struct DriveModeView: View {
     let onClose: () -> Void
 
     private var selectedLayout: DriveModeLayout {
-        let layout = DriveModeLayout(rawValue: layoutRawValue) ?? .classic
-        return layout == .modern ? .classic : layout
+        DriveModeLayout(rawValue: layoutRawValue) ?? .classic
     }
 
     private var conversion: Double { usesMiles ? 0.621371 : 1 }
@@ -162,9 +166,6 @@ struct DriveModeView: View {
                         switch selectedLayout {
                         case .classic:
                             classicCockpit(size: geometry.size, isLandscape: isLandscape, now: context.date)
-                                .transition(VeluraMotion.transition(.opacity.combined(with: .scale(scale: 0.98)), reduceMotion: reduceMotion))
-                        case .modern:
-                            modernDashboard(size: geometry.size, isLandscape: isLandscape, now: context.date)
                                 .transition(VeluraMotion.transition(.opacity.combined(with: .scale(scale: 0.98)), reduceMotion: reduceMotion))
                         case .navigation:
                             navigationCockpitOverlay(isLandscape: isLandscape, now: context.date)
@@ -470,130 +471,6 @@ struct DriveModeView: View {
                 .padding(.vertical, 2)
             }
         }
-    }
-
-    // MARK: - 2. Modern Dashboard (Default)
-
-    @ViewBuilder
-    private func modernDashboard(size: CGSize, isLandscape: Bool, now: Date) -> some View {
-        let avgSpeed = model.averageSpeedKmh(at: now) * conversion
-        let duration = model.elapsedTime(at: now)
-        let moving = model.movingTime(at: now)
-
-        if isLandscape {
-            HStack(spacing: 16) {
-                modernSpeedHeroCard(isLandscape: true)
-                    .frame(maxWidth: size.width * 0.46, maxHeight: .infinity)
-
-                VStack(spacing: 10) {
-                    HStack(spacing: 10) {
-                        cockpitMetricTile(title: "AVG SPEED", value: "\(Int(avgSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.accent)
-                        cockpitMetricTile(title: "MAX SPEED", value: "\(Int(displayedTopSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.mint)
-                    }
-                    HStack(spacing: 10) {
-                        cockpitMetricTile(title: "DISTANCE", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
-                        cockpitMetricTile(title: "DRIVE TIME", value: cockpitDuration(duration))
-                    }
-                    HStack(spacing: 10) {
-                        cockpitMetricTile(title: "MOVING TIME", value: cockpitDuration(moving))
-                        cockpitMetricTile(
-                            title: "GPS STATUS",
-                            value: model.isGPSReadingReliable ? "Locked · ±\(Int(model.horizontalAccuracy.rounded()))m" : model.gpsStatusTitle
-                        )
-                    }
-                }
-                .frame(maxWidth: .infinity)
-            }
-        } else {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
-                    modernSpeedHeroCard(isLandscape: false)
-
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                        spacing: 10
-                    ) {
-                        cockpitMetricTile(title: "AVG SPEED", value: "\(Int(avgSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.accent)
-                        cockpitMetricTile(title: "MAX SPEED", value: "\(Int(displayedTopSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.mint)
-                        cockpitMetricTile(title: "DISTANCE", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
-                        cockpitMetricTile(title: "DRIVE TIME", value: cockpitDuration(duration))
-                        cockpitMetricTile(title: "MOVING TIME", value: cockpitDuration(moving))
-                        cockpitMetricTile(
-                            title: "GPS ACCURACY",
-                            value: model.isGPSReadingReliable ? "±\(Int(model.horizontalAccuracy.rounded())) m" : model.gpsStatusTitle
-                        )
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-        }
-    }
-
-    private func modernSpeedHeroCard(isLandscape: Bool) -> some View {
-        let gaugeColor = model.isOverspeedWarningActive ? SpeedometerStyle.warning : SpeedometerStyle.accent
-        return VStack(alignment: .leading, spacing: isLandscape ? 10 : 14) {
-            HStack {
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(driveStateColor)
-                        .frame(width: 9, height: 9)
-                        .shadow(color: driveStateColor.opacity(0.6), radius: 5)
-                    Text(model.driveState.badgeTitle)
-                        .modifier(AdaptiveFont(size: 11, weight: .bold))
-                        .tracking(1.1)
-                        .foregroundStyle(SpeedometerStyle.secondary)
-                }
-                Spacer()
-                Text(model.gpsStatusTitle)
-                    .modifier(AdaptiveFont(size: 10, weight: .semibold))
-                    .foregroundStyle(model.isGPSReadingReliable ? SpeedometerStyle.mint : SpeedometerStyle.secondary)
-            }
-
-            Spacer(minLength: 0)
-
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(Int(displayedSpeed.rounded()))")
-                    .font(.system(size: isLandscape ? 88 : 96, weight: .light).monospacedDigit())
-                    .foregroundStyle(model.isOverspeedWarningActive ? SpeedometerStyle.warning : SpeedometerStyle.foreground)
-                    .contentTransition(.numericText())
-                    .minimumScaleFactor(0.55)
-                    .lineLimit(1)
-                Text(speedUnit)
-                    .modifier(AdaptiveFont(size: 22, weight: .semibold))
-                    .foregroundStyle(SpeedometerStyle.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Current speed \(Int(displayedSpeed.rounded())) \(speedUnit)")
-
-            GeometryReader { barProxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(SpeedometerStyle.foreground.opacity(0.14))
-                    Capsule()
-                        .fill(LinearGradient(colors: [gaugeColor, SpeedometerStyle.mint], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(6, barProxy.size.width * CGFloat(speedIntensity)))
-                        .shadow(color: gaugeColor.opacity(0.45), radius: 8)
-                }
-            }
-            .frame(height: 9)
-            .animation(VeluraMotion.animation(VeluraMotion.gauge, reduceMotion: reduceMotion), value: speedIntensity)
-
-            HStack {
-                Text("0")
-                Spacer()
-                Text("Range \(Int(rangeMaximum)) \(speedUnit)")
-            }
-            .modifier(AdaptiveFont(size: 10, weight: .semibold).monospacedDigit())
-            .foregroundStyle(SpeedometerStyle.secondary)
-        }
-        .padding(isLandscape ? 18 : 22)
-        .frame(maxWidth: .infinity, minHeight: isLandscape ? 170 : 210)
-        .veluraContentCard(
-            cornerRadius: 28,
-            tint: model.isOverspeedWarningActive ? SpeedometerStyle.warning.opacity(0.16) : nil
-        )
-        .animation(VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion), value: displayedSpeed)
-        .animation(VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion), value: model.isOverspeedWarningActive)
     }
 
     // MARK: - 3. Navigation Cockpit
