@@ -205,8 +205,7 @@ struct DrivingInsightsView: View {
     private var distanceSummary: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(selectedPeriod.sectionTitle)
-                .modifier(AdaptiveFont(size: 12, weight: .semibold))
-                .tracking(1.35)
+                .modifier(AdaptiveFont(size: 13, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.secondary)
 
             Text("\(String(format: "%.1f", summary.totalDistanceKm * conversion)) \(distanceUnit)")
@@ -236,7 +235,7 @@ struct DrivingInsightsView: View {
                     .transition(VeluraMotion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
             } else {
                 Text("Tap a bar to inspect exact values")
-                    .modifier(AdaptiveFont(size: 11, weight: .medium))
+                    .modifier(AdaptiveFont(size: 12, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
 
@@ -308,7 +307,7 @@ struct DrivingInsightsView: View {
                     ZStack {
                         ForEach(0...3, id: \.self) { tick in
                             Text("\(Int(chartAxisStep * Double(3 - tick)))")
-                                .modifier(AdaptiveFont(size: 10, weight: .medium).monospacedDigit())
+                                .modifier(AdaptiveFont(size: 11, weight: .medium).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .position(
@@ -348,7 +347,7 @@ struct DrivingInsightsView: View {
             .padding(.trailing, dynamicTypeSize.isAccessibilitySize ? 64 : 30)
         }
         .padding(16)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: 22)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Distance chart for \(selectedPeriod.currentLabel)")
     }
@@ -357,10 +356,10 @@ struct DrivingInsightsView: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(bucket.detailLabel)
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.foreground)
                 Text("\(bucket.driveCount) \(bucket.driveCount == 1 ? "drive" : "drives") · \(insightsDuration(bucket.duration))")
-                    .modifier(AdaptiveFont(size: 11, weight: .medium))
+                    .modifier(AdaptiveFont(size: 12, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
             Spacer()
@@ -381,43 +380,43 @@ struct DrivingInsightsView: View {
 
         return LazyVGrid(columns: columns, spacing: 10) {
             metricTile(
-                title: "DRIVES",
+                title: "Drives",
                 value: "\(summary.driveCount)",
                 symbol: "car.fill"
             )
             metricTile(
-                title: "AVG. DISTANCE",
+                title: "Avg. distance",
                 value: "\(String(format: "%.1f", summary.averageDriveDistanceKm * conversion)) \(distanceUnit)",
                 symbol: "point.topleft.down.to.point.bottomright.curvepath"
             )
             metricTile(
-                title: "AVG. SPEED",
+                title: "Avg. speed",
                 value: summary.averageSpeedKmh > 0 ? "\(Int((summary.averageSpeedKmh * conversion).rounded())) \(speedUnit)" : "—",
                 symbol: "speedometer"
             )
             metricTile(
-                title: "TOP SPEED",
+                title: "Top speed",
                 value: summary.topSpeedKmh.map { "\(Int(($0 * conversion).rounded())) \(speedUnit)" } ?? "—",
                 symbol: "flame.fill"
             )
             metricTile(
-                title: "TOTAL TIME",
+                title: "Total time",
                 value: insightsDuration(summary.totalDuration),
                 symbol: "clock.fill"
             )
             metricTile(
-                title: "MOVING TIME",
+                title: "Moving time",
                 value: summary.hasMovingDurationData ? insightsDuration(summary.movingDuration) : "—",
                 symbol: "figure.walk.motion"
             )
             if let gain = summary.elevationGainMeters, let loss = summary.elevationLossMeters {
                 metricTile(
-                    title: "ELEVATION GAIN",
+                    title: "Elevation gain",
                     value: "+\(Int((gain * elevationConversion).rounded())) \(elevationUnit)",
                     symbol: "arrow.up.right"
                 )
                 metricTile(
-                    title: "ELEVATION LOSS",
+                    title: "Elevation loss",
                     value: "-\(Int((loss * elevationConversion).rounded())) \(elevationUnit)",
                     symbol: "arrow.down.right"
                 )
@@ -432,11 +431,9 @@ struct DrivingInsightsView: View {
                     .modifier(AdaptiveFont(size: 11, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.accent)
                 Text(title)
-                    .modifier(AdaptiveFont(size: 10, weight: .bold))
-                    .tracking(0.7)
+                    .modifier(AdaptiveFont(size: 11, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .lineLimit(2)
             }
 
             Text(value)
@@ -449,7 +446,7 @@ struct DrivingInsightsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         .padding(.vertical, 14)
-        .veluraContentCard(cornerRadius: 20)
+        .veluraContentCard(cornerRadius: 22)
         .accessibilityElement(children: .combine)
     }
 
@@ -462,17 +459,16 @@ struct DrivingInsightsView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("LATEST ELEVATION PROFILE")
-                        .modifier(AdaptiveFont(size: 10, weight: .bold))
-                        .tracking(1.1)
+                    Text("Latest elevation profile")
+                        .modifier(AdaptiveFont(size: 11, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.secondary)
                     Text(drive.date.formatted(date: .abbreviated, time: .shortened))
-                        .modifier(AdaptiveFont(size: 12, weight: .semibold))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                 }
                 Spacer()
                 Text("\(gainText) · \(lossText)")
-                    .modifier(AdaptiveFont(size: 12, weight: .semibold).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.accent)
             }
 
@@ -520,7 +516,7 @@ struct DrivingInsightsView: View {
                 Spacer()
                 Text("Max \(maxText)")
             }
-            .modifier(AdaptiveFont(size: 10, weight: .medium).monospacedDigit())
+            .modifier(AdaptiveFont(size: 11, weight: .medium).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.secondary)
         }
         .padding(16)
@@ -538,7 +534,7 @@ struct DrivingInsightsView: View {
                 .modifier(AdaptiveFont(size: 16, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.foreground)
             Text("Switch periods to inspect earlier driving activity.")
-                .modifier(AdaptiveFont(size: 12, weight: .medium))
+                .modifier(AdaptiveFont(size: 13, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -561,8 +557,8 @@ struct DrivingInsightsView: View {
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .multilineTextAlignment(.center)
 
-            Text("Save a drive from the Speed tab to see your distance trends, speed averages, elevation and totals here. Your history stays on this device.")
-                .modifier(AdaptiveFont(size: 12, weight: .medium))
+            Text("Start and finish a drive to see distance trends, speed averages, elevation and totals here. Your history stays on this device.")
+                .modifier(AdaptiveFont(size: 13, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

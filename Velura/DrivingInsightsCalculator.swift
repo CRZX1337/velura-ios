@@ -10,10 +10,10 @@ enum InsightsPeriod: String, CaseIterable, Identifiable {
 
     var sectionTitle: String {
         switch self {
-        case .today: "TODAY"
-        case .week: "THIS WEEK"
-        case .month: "THIS MONTH"
-        case .all: "ALL TIME"
+        case .today: "Today"
+        case .week: "This week"
+        case .month: "This month"
+        case .all: "All time"
         }
     }
 

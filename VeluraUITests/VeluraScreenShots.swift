@@ -135,6 +135,15 @@ final class VeluraScreenShots: XCTestCase {
             } else {
                 XCTFail("Saved drive row missing.")
             }
+
+            // Insights with a saved drive: proves the chart, the metric grid and the copy.
+            let back = app.navigationBars.buttons.firstMatch
+            if back.exists {
+                back.tap()
+                sleep(2)
+            }
+            openInsights()
+            capture("14-insights")
         } else {
             XCTFail("Drives tab missing after finish.")
         }
@@ -175,6 +184,16 @@ final class VeluraScreenShots: XCTestCase {
         if close.waitForExistence(timeout: 6) {
             close.tap()
             sleep(2)
+        }
+    }
+
+    private func openInsights() {
+        let insightsButton = app.buttons["Driving insights"].firstMatch
+        if insightsButton.waitForExistence(timeout: 6) {
+            insightsButton.tap()
+            sleep(3)
+        } else {
+            XCTFail("Insights button missing on Drives.")
         }
     }
 
