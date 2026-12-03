@@ -164,6 +164,7 @@ struct DriveModeView: View {
 
                 VStack(spacing: isLandscape ? 10 : 14) {
                     topBar(isLandscape: isLandscape)
+                        .offset(y: (hasAppeared || reduceMotion) ? 0 : -8)
 
                     TimelineView(.animation(minimumInterval: 1, paused: !model.isSessionActive)) { context in
                         switch selectedLayout {
@@ -183,14 +184,13 @@ struct DriveModeView: View {
                     }
 
                     bottomControlBar(isLandscape: isLandscape)
+                        .offset(y: (hasAppeared || reduceMotion) ? 0 : 8)
                 }
                 .padding(.horizontal, horizontalInset)
                 .padding(.top, isLandscape ? 8 : 10)
                 .padding(.bottom, isLandscape ? 8 : 12)
                 .frame(maxWidth: isLandscape ? 920 : 560)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(hasAppeared ? 1 : 0)
-                .offset(y: (hasAppeared || reduceMotion) ? 0 : 10)
             }
         }
         .preferredColorScheme(appearance.preferredColorScheme)
@@ -441,6 +441,8 @@ struct DriveModeView: View {
                     isOverspeed: model.isOverspeedWarningActive
                 )
                 .frame(maxWidth: size.width * 0.48, maxHeight: .infinity)
+                .scaleEffect(reduceMotion ? 1 : (hasAppeared ? 1 : 0.96))
+                .opacity(hasAppeared ? 1 : 0)
 
                 VStack(spacing: 10) {
                     HStack(spacing: 10) {
@@ -465,6 +467,8 @@ struct DriveModeView: View {
                         isOverspeed: model.isOverspeedWarningActive
                     )
                     .frame(height: min(max(size.height * 0.34, 220), 300))
+                    .scaleEffect(reduceMotion ? 1 : (hasAppeared ? 1 : 0.96))
+                    .opacity(hasAppeared ? 1 : 0)
 
                     LazyVGrid(
                         columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
