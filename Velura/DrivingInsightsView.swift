@@ -212,6 +212,10 @@ struct DrivingInsightsView: View {
                 .modifier(AdaptiveFont(size: 42, weight: .bold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
+                .animation(
+                    VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+                    value: summary.totalDistanceKm
+                )
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
@@ -284,7 +288,7 @@ struct DrivingInsightsView: View {
                                             .shadow(color: isSelected ? SpeedometerStyle.accent.opacity(0.36) : .clear, radius: 10, y: 2)
                                             .animation(
                                                 VeluraMotion.animation(
-                                                    VeluraMotion.content.delay(Double(bucket.index) * 0.03),
+                                                    VeluraMotion.content.delay(VeluraMotion.stagger(bucket.index)),
                                                     reduceMotion: reduceMotion
                                                 ),
                                                 value: hasAppeared
@@ -440,6 +444,10 @@ struct DrivingInsightsView: View {
                 .modifier(AdaptiveFont(size: 20, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
+                .animation(
+                    VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+                    value: value
+                )
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
         }
