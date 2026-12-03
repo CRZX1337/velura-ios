@@ -30,3 +30,44 @@ enum VeluraMotion {
         min(Double(max(index, 0)) * step, cap)
     }
 }
+
+/// One-shot settle-in for rows and detail content. `fades` is false on glass
+/// controls: a partially transparent glass ancestor collapses the material's
+/// refraction, so chrome reveals with movement only.
+struct VeluraRevealModifier: ViewModifier {
+    let index: Int
+    let appeared: Bool
+    let reduceMotion: Bool
+    var fades: Bool = true
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(fades ? (appeared ? 1 : 0) : 1)
+            .offset(y: (appeared || reduceMotion) ? 0 : 6)
+            .animation(
+                VeluraMotion.animation(
+                    VeluraMotion.content.delay(VeluraMotion.stagger(index)),
+                    reduceMotion: reduceMotion
+                ),
+                value: appeared
+            )
+    }
+}
+
+extension View {
+    func veluraReveal(
+        index: Int,
+        appeared: Bool,
+        reduceMotion: Bool,
+        fades: Bool = true
+    ) -> some View {
+        modifier(
+            VeluraRevealModifier(
+                index: index,
+                appeared: appeared,
+                reduceMotion: reduceMotion,
+                fades: fades
+            )
+        )
+    }
+}
