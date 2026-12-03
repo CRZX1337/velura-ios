@@ -65,10 +65,14 @@ struct ContentView: View {
         Group {
             if isSetupComplete {
                 mainTabInterface
-                    .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .trailing)))
+                    .transition(
+                        VeluraMotion.transition(.opacity.combined(with: .move(edge: .trailing)), reduceMotion: reduceMotion)
+                    )
             } else {
                 FirstLaunchSetupView(model: model, onContinue: completeFirstLaunchSetup)
-                    .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .leading)))
+                    .transition(
+                        VeluraMotion.transition(.opacity.combined(with: .move(edge: .leading)), reduceMotion: reduceMotion)
+                    )
             }
         }
         .animation(VeluraMotion.animation(VeluraMotion.tabChange, reduceMotion: reduceMotion), value: hasCompletedFirstLaunchSetup)
@@ -173,6 +177,10 @@ struct ContentView: View {
             }
         }
         .animation(VeluraMotion.animation(VeluraMotion.tabChange, reduceMotion: reduceMotion), value: selectedTab)
+        .animation(
+            VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion),
+            value: model.isSessionActive || model.hasUnfinishedSession
+        )
         .preferredColorScheme(appearance.preferredColorScheme)
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.isOverspeedWarningActive {
@@ -302,6 +310,9 @@ struct ContentView: View {
 
                 if overspeedWarningEnabled {
                     warningThresholdRow
+                        .transition(
+                            VeluraMotion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion)
+                        )
                 }
             }
 
