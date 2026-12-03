@@ -47,7 +47,7 @@ struct DriveView: View {
     }
 
     private var motion: Animation {
-        reduceMotion ? .smooth(duration: 0.18) : VeluraMotion.morph
+        reduceMotion ? VeluraMotion.reduced : VeluraMotion.morph
     }
 
     var body: some View {
@@ -116,7 +116,9 @@ struct DriveView: View {
                 }
                 .buttonStyle(VeluraGlassPressButtonStyle())
                 .accessibilityLabel("Reset drive statistics")
-                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                .transition(
+                    VeluraMotion.transition(.scale(scale: 0.85).combined(with: .opacity), reduceMotion: reduceMotion)
+                )
             }
         }
         .frame(minHeight: 44)
@@ -148,7 +150,10 @@ struct DriveView: View {
         .padding(.horizontal, 13)
         .padding(.vertical, 8)
         .veluraContentCapsule()
-        .animation(.smooth(duration: 0.2), value: model.isGPSReadingReliable)
+        .animation(
+            VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+            value: model.isGPSReadingReliable
+        )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(model.gpsStatusTitle), \(model.gpsStatusDetail)")
     }
@@ -169,7 +174,7 @@ struct DriveView: View {
     // MARK: - Metrics
 
     private var metrics: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.animation(minimumInterval: 1, paused: !model.isSessionActive)) { context in
             HStack(spacing: 0) {
                 metric("Distance", value: String(format: "%.1f", displayedDistance), unit: distanceUnit)
                 metricDivider
@@ -202,7 +207,10 @@ struct DriveView: View {
                     .font(.system(size: 22, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.foreground)
                     .contentTransition(.numericText())
-                    .animation(.smooth(duration: 0.25), value: value)
+                    .animation(
+                        VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+                        value: value
+                    )
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 
@@ -241,6 +249,7 @@ struct DriveView: View {
                             id: "live-route",
                             action: onOpenActiveRoute
                         )
+                        .transition(secondaryButtonTransition)
                         secondaryButton(
                             title: model.isFinishingSession ? "Saving…" : "Finish",
                             symbol: "flag.checkered",
@@ -248,6 +257,7 @@ struct DriveView: View {
                             action: { showingFinishConfirmation = true }
                         )
                         .disabled(model.isFinishingSession)
+                        .transition(secondaryButtonTransition)
                     } else {
                         secondaryButton(
                             title: "0–100",
@@ -255,12 +265,20 @@ struct DriveView: View {
                             id: "test",
                             action: onOpenTest
                         )
+                        .transition(secondaryButtonTransition)
                     }
                 }
             }
         }
         .animation(motion, value: model.isSessionActive)
         .animation(motion, value: model.hasUnfinishedSession)
+    }
+
+    private var secondaryButtonTransition: AnyTransition {
+        VeluraMotion.transition(
+            .opacity.combined(with: .scale(scale: 0.94)),
+            reduceMotion: reduceMotion
+        )
     }
 
     private var primaryButton: some View {
