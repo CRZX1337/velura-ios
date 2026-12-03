@@ -10,6 +10,7 @@ struct ActiveDriveAccessory: View {
 
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var unit: String { usesMiles ? "mph" : "km/h" }
     private var distanceUnit: String { usesMiles ? "mi" : "km" }
@@ -17,7 +18,7 @@ struct ActiveDriveAccessory: View {
     private var distance: Double { usesMiles ? model.distanceKm * 0.621371 : model.distanceKm }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.animation(minimumInterval: 1, paused: !model.isSessionActive)) { context in
             HStack(spacing: 12) {
                 Button(action: onOpen) {
                     HStack(spacing: 10) {
@@ -29,13 +30,20 @@ struct ActiveDriveAccessory: View {
                             Text("\(Int(speed.rounded())) \(unit)")
                                 .font(.system(size: 15, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.foreground)
-                                .contentTransition(.numericText(value: speed))
-                                .animation(.smooth(duration: 0.25), value: speed)
+                                .contentTransition(reduceMotion ? .opacity : .numericText(value: speed))
+                                .animation(
+                                    VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+                                    value: speed
+                                )
 
                             Text(subtitle(at: context.date))
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(SpeedometerStyle.secondary)
                                 .lineLimit(1)
+                                .id(model.isSessionActive)
+                                .transition(
+                                    VeluraMotion.transition(.opacity, reduceMotion: reduceMotion)
+                                )
                         }
 
                         Spacer(minLength: 8)
@@ -56,10 +64,15 @@ struct ActiveDriveAccessory: View {
                     Image(systemName: model.isSessionActive ? "pause.fill" : "play.fill")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(SpeedometerStyle.foreground)
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 34, height: 34)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.glass)
+                .animation(
+                    VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+                    value: model.isSessionActive
+                )
                 .accessibilityLabel(model.isSessionActive ? "Pause drive" : "Resume drive")
             }
             .padding(.horizontal, 14)
