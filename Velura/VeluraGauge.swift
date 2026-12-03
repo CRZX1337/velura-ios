@@ -49,7 +49,15 @@ struct VeluraGauge: View {
     }
 
     private var gaugeAnimation: Animation? {
-        reduceMotion ? .smooth(duration: 0.18) : .smooth(duration: 0.3)
+        reduceMotion ? VeluraMotion.reduced : .smooth(duration: 0.3)
+    }
+
+    private var entranceAnimation: Animation {
+        reduceMotion ? VeluraMotion.reduced : VeluraMotion.gaugeEntrance
+    }
+
+    private var readoutAnimation: Animation? {
+        reduceMotion ? VeluraMotion.reduced : .smooth(duration: 0.28)
     }
 
     var body: some View {
@@ -71,7 +79,7 @@ struct VeluraGauge: View {
         .accessibilityLabel("Current speed")
         .accessibilityValue("\(Int(speed.rounded())) \(unit)")
         .onAppear {
-            withAnimation(reduceMotion ? .smooth(duration: 0.2) : .smooth(duration: 0.8)) {
+            withAnimation(entranceAnimation) {
                 appeared = true
             }
         }
@@ -160,7 +168,7 @@ struct VeluraGauge: View {
             .monospacedDigit()
             .foregroundStyle(SpeedometerStyle.foreground.opacity(0.72))
             .opacity(appeared ? 1 : 0)
-            .scaleEffect(appeared ? 1 : 0.92)
+            .scaleEffect((appeared || reduceMotion) ? 1 : 0.92)
             .position(position)
     }
 
@@ -267,8 +275,8 @@ struct VeluraGauge: View {
                 .font(.system(size: numberSize, weight: .semibold, design: .default).monospacedDigit())
                 .tracking(-numberSize * 0.035)
                 .foregroundStyle(isOverspeed ? tint : SpeedometerStyle.foreground)
-                .contentTransition(.numericText(value: speed))
-                .animation(.smooth(duration: 0.28), value: speed)
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: speed))
+                .animation(readoutAnimation, value: speed)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
 
@@ -277,7 +285,7 @@ struct VeluraGauge: View {
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
         .opacity(appeared ? 1 : 0)
-        .scaleEffect(appeared ? 1 : 0.94)
+        .scaleEffect((appeared || reduceMotion) ? 1 : 0.94)
     }
 
     private func arcPath(center: CGPoint, radius: CGFloat, fraction: Double) -> Path {
