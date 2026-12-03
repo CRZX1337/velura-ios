@@ -27,7 +27,7 @@ struct FirstLaunchSetupView: View {
     }
 
     private var motion: Animation {
-        reduceMotion ? .smooth(duration: 0.18) : VeluraMotion.morph
+        reduceMotion ? VeluraMotion.reduced : VeluraMotion.morph
     }
 
     var body: some View {
@@ -48,16 +48,10 @@ struct FirstLaunchSetupView: View {
                         Group {
                             if step == 0 {
                                 welcome
-                                    .transition(.asymmetric(
-                                        insertion: .move(edge: .leading).combined(with: .opacity),
-                                        removal: .move(edge: .leading).combined(with: .opacity)
-                                    ))
+                                    .transition(stepTransition(insertionEdge: .leading))
                             } else {
                                 location
-                                    .transition(.asymmetric(
-                                        insertion: .move(edge: .trailing).combined(with: .opacity),
-                                        removal: .move(edge: .trailing).combined(with: .opacity)
-                                    ))
+                                    .transition(stepTransition(insertionEdge: .trailing))
                             }
                         }
                             .padding(.top, 28)
@@ -270,6 +264,13 @@ struct FirstLaunchSetupView: View {
         } else {
             model.requestLocationAuthorization()
         }
+    }
+
+    private func stepTransition(insertionEdge: Edge) -> AnyTransition {
+        VeluraMotion.transition(.asymmetric(
+            insertion: .move(edge: insertionEdge).combined(with: .opacity),
+            removal: .move(edge: insertionEdge).combined(with: .opacity)
+        ), reduceMotion: reduceMotion)
     }
 
     // MARK: - Footer
