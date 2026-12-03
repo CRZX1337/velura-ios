@@ -173,7 +173,7 @@ struct DriveHistoryView: View {
                                             .foregroundStyle(SpeedometerStyle.secondary)
                                             .padding(.top, 3)
 
-                                        ForEach(group.drives) { drive in
+                                        ForEach(Array(group.drives.enumerated()), id: \.element.id) { index, drive in
                                             DriveHistoryRow(
                                                 drive: drive,
                                                 destination: DriveDetailView(
@@ -185,7 +185,7 @@ struct DriveHistoryView: View {
                                                 transitionNamespace: historyZoomNamespace,
                                                 compact: compactLayout
                                             )
-                                            .transition(VeluraMotion.transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)), removal: .opacity), reduceMotion: reduceMotion))
+                                            .transition(rowTransition(index: index))
                                             .scrollTransition(.interactive, axis: .vertical) { content, phase in
                                                 content
                                                     .opacity(phase.isIdentity ? 1 : (reduceMotion ? 1 : 0.7))
@@ -461,6 +461,18 @@ struct DriveHistoryView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    private func rowTransition(index: Int) -> AnyTransition {
+        if reduceMotion {
+            return .opacity
+        }
+        return .asymmetric(
+            insertion: .opacity
+                .combined(with: .offset(y: 6))
+                .animation(VeluraMotion.content.delay(VeluraMotion.stagger(index))),
+            removal: .opacity
+        )
+    }
+
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "clock.arrow.circlepath")
@@ -700,6 +712,7 @@ private struct DriveDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var detailActionsGlassNamespace
     @State private var showingDeleteConfirmation = false
     @State private var showingRoute = false
@@ -707,6 +720,7 @@ private struct DriveDetailView: View {
     @State private var exportedGPXItem: ExportedGPXItem?
     @State private var showingExportError = false
     @State private var exportErrorMessage = ""
+    @State private var hasAppeared = false
 
     init(drive: DriveRecord, onDeleteRoute: @escaping () -> Void, onDelete: @escaping () -> Void, transitionNamespace: Namespace.ID) {
         self.drive = drive
@@ -768,6 +782,7 @@ private struct DriveDetailView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 17)
                     .veluraContentCard(cornerRadius: 22)
+                    .veluraReveal(index: 0, appeared: hasAppeared, reduceMotion: reduceMotion)
 
                     GlassEffectContainer(spacing: 12) {
                         VStack(spacing: 12) {
@@ -821,6 +836,7 @@ private struct DriveDetailView: View {
                             .buttonStyle(VeluraGlassPressButtonStyle())
                         }
                     }
+                    .veluraReveal(index: 1, appeared: hasAppeared, reduceMotion: reduceMotion, fades: false)
                     .confirmationDialog("Delete this drive?", isPresented: $showingDeleteConfirmation, titleVisibility: .visible) {
                         Button("Delete drive", role: .destructive) {
                             onDelete()
@@ -862,6 +878,11 @@ private struct DriveDetailView: View {
         } message: {
             Text(exportErrorMessage)
         }
+        .onAppear {
+            withAnimation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion)) {
+                hasAppeared = true
+            }
+        }
     }
 
     private func exportGPX() {
@@ -889,10 +910,15 @@ private struct DriveDetailView: View {
             Text(value)
                 .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.foreground)
+                .contentTransition(.numericText())
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+        .animation(
+            VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+            value: value
+        )
     }
 }
 
