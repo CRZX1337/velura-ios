@@ -151,6 +151,7 @@ struct DriveHistoryView: View {
                                 .foregroundStyle(SpeedometerStyle.secondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 42)
+                                .transition(VeluraMotion.transition(.opacity, reduceMotion: reduceMotion))
                         } else if dayGroups.isEmpty {
                             if !normalizedSearchQuery.isEmpty {
                                 noMatchesState
@@ -187,8 +188,8 @@ struct DriveHistoryView: View {
                                             .transition(VeluraMotion.transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)), removal: .opacity), reduceMotion: reduceMotion))
                                             .scrollTransition(.interactive, axis: .vertical) { content, phase in
                                                 content
-                                                    .opacity(phase.isIdentity ? 1 : 0.7)
-                                                    .scaleEffect(phase.isIdentity ? 1 : 0.98)
+                                                    .opacity(phase.isIdentity ? 1 : (reduceMotion ? 1 : 0.7))
+                                                    .scaleEffect(phase.isIdentity || reduceMotion ? 1 : 0.98)
                                             }
                                             .contextMenu {
                                                 Button(role: .destructive) {
@@ -201,6 +202,7 @@ struct DriveHistoryView: View {
                                     }
                                 }
                             }
+                            .transition(VeluraMotion.transition(.opacity, reduceMotion: reduceMotion))
                         }
                     }
                     .padding(.horizontal, geometry.size.width < 380 ? 14 : 20)
@@ -396,7 +398,10 @@ struct DriveHistoryView: View {
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.numericText())
-                .animation(.smooth(duration: 0.3), value: value)
+                .animation(
+                    VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+                    value: value
+                )
             Text(caption)
                 .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
