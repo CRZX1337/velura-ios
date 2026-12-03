@@ -78,6 +78,7 @@ struct DriveModeView: View {
     @State private var showingNavigationSheet = false
     @State private var showingSpotifySetupSheet = false
     @State private var spotifyClientIDDraft = ""
+    @State private var hasAppeared = false
 
     let onClose: () -> Void
 
@@ -151,18 +152,20 @@ struct DriveModeView: View {
             ZStack {
                 if selectedLayout == .navigation {
                     cockpitMap
+                        .transition(VeluraMotion.transition(.opacity, reduceMotion: reduceMotion))
                 } else {
                     VeluraAmbientBackdrop(
                         intensity: speedIntensity,
                         isWarning: model.isOverspeedWarningActive,
                         isActive: model.isSessionActive
                     )
+                    .transition(VeluraMotion.transition(.opacity, reduceMotion: reduceMotion))
                 }
 
                 VStack(spacing: isLandscape ? 10 : 14) {
                     topBar(isLandscape: isLandscape)
 
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                    TimelineView(.animation(minimumInterval: 1, paused: !model.isSessionActive)) { context in
                         switch selectedLayout {
                         case .classic:
                             classicCockpit(size: geometry.size, isLandscape: isLandscape, now: context.date)
@@ -186,6 +189,8 @@ struct DriveModeView: View {
                 .padding(.bottom, isLandscape ? 8 : 12)
                 .frame(maxWidth: isLandscape ? 920 : 560)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .opacity(hasAppeared ? 1 : 0)
+                .offset(y: (hasAppeared || reduceMotion) ? 0 : 10)
             }
         }
         .preferredColorScheme(appearance.preferredColorScheme)
@@ -196,6 +201,9 @@ struct DriveModeView: View {
         .onAppear {
             if showsMediaWidget {
                 media.startMonitoring()
+            }
+            withAnimation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion)) {
+                hasAppeared = true
             }
         }
         .onChange(of: showsMediaWidget) { _, visible in

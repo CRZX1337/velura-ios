@@ -336,7 +336,7 @@ struct ActiveDriveView: View {
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(spacing: 10) {
                         summaryMetric(title: "DISTANCE", value: String(format: "%.1f %@", model.distanceKm * speedConversion, distanceUnit))
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                        TimelineView(.animation(minimumInterval: 1, paused: !model.isSessionActive)) { context in
                             summaryMetric(title: "TIME", value: formattedDuration(model.elapsedTime(at: context.date)))
                         }
                         summaryMetric(title: "TOP SPEED", value: "\(Int((model.topSpeedKmh * speedConversion).rounded())) \(speedUnit)")
@@ -345,7 +345,7 @@ struct ActiveDriveView: View {
                     HStack(spacing: 0) {
                         summaryMetric(title: "DISTANCE", value: String(format: "%.1f %@", model.distanceKm * speedConversion, distanceUnit))
                         metricDivider
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                        TimelineView(.animation(minimumInterval: 1, paused: !model.isSessionActive)) { context in
                             summaryMetric(title: "TIME", value: formattedDuration(model.elapsedTime(at: context.date)))
                         }
                         metricDivider
