@@ -49,6 +49,10 @@ struct ActiveDriveAccessory: View {
                         Spacer(minLength: 8)
                     }
                     .contentShape(Rectangle())
+                    .animation(
+                        VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+                        value: model.isSessionActive
+                    )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Active drive, \(Int(speed.rounded())) \(unit), \(subtitle(at: context.date))")
