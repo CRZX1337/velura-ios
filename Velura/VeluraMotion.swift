@@ -7,14 +7,26 @@ enum VeluraMotion {
     static let stateChange = Animation.smooth(duration: 0.26)
     static let tabChange = Animation.smooth(duration: 0.28)
     static let gauge = Animation.smooth(duration: 0.36)
+    static let gaugeEntrance = Animation.smooth(duration: 0.8)
     static let ambient = Animation.smooth(duration: 0.65)
     static let press = Animation.spring(response: 0.22, dampingFraction: 0.82)
 
+    /// Calm Reduce Motion substitute: a short crossfade, never a scale, slide
+    /// or parallax. Used by both helpers below so every existing call site
+    /// inherits it without per-view branching.
+    static let reduced = Animation.smooth(duration: 0.18)
+
     static func animation(_ animation: Animation, reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : animation
+        reduceMotion ? reduced : animation
     }
 
     static func transition(_ transition: AnyTransition, reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .identity : transition
+        reduceMotion ? .opacity : transition
+    }
+
+    /// Stagger delays stay under ~200 ms total; long lists reuse the last step
+    /// instead of accumulating a delay per row.
+    static func stagger(_ index: Int, step: Double = 0.03, cap: Double = 0.16) -> Double {
+        min(Double(max(index, 0)) * step, cap)
     }
 }
