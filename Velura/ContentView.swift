@@ -315,6 +315,10 @@ struct ContentView: View {
                         )
                 }
             }
+            .animation(
+                VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
+                value: overspeedWarningEnabled
+            )
 
             Section("Display") {
                 Toggle("Show GPS status", isOn: $showsGPSStatus)
