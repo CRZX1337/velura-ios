@@ -52,9 +52,9 @@ enum DriveModeMapCameraMode: Equatable {
 
 struct DriveModeView: View {
     @ObservedObject var model: SpeedometerModel
+    @ObservedObject var media: DriveMediaController
+    @ObservedObject var navigation: InAppNavigationController
     @ObservedObject private var appearance = AppAppearance.shared
-    @StateObject private var media = DriveMediaController()
-    @StateObject private var navigation = InAppNavigationController()
 
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
     @AppStorage("speedometer.selectedRange") private var selectedRange = 100
@@ -75,6 +75,7 @@ struct DriveModeView: View {
     @State private var cameraMode: DriveModeMapCameraMode = .followHeading
     @State private var isProgrammaticCameraUpdate = false
     @State private var showingEndConfirmation = false
+    @State private var showingExitConfirmation = false
     @State private var showingNavigationSheet = false
     @State private var showingSpotifySetupSheet = false
     @State private var spotifyClientIDDraft = ""
@@ -178,7 +179,7 @@ struct DriveModeView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    if showsMediaWidget {
+                    if showsMediaWidget && !(isLandscape && selectedLayout == .navigation) {
                         mediaWidgetBar
                             .transition(VeluraMotion.transition(.move(edge: .bottom).combined(with: .opacity), reduceMotion: reduceMotion))
                     }
@@ -188,7 +189,7 @@ struct DriveModeView: View {
                 }
                 .padding(.horizontal, horizontalInset)
                 .padding(.top, isLandscape ? 8 : 10)
-                .padding(.bottom, isLandscape ? 8 : 12)
+                .padding(.bottom, bottomInset(isLandscape: isLandscape))
                 .frame(maxWidth: isLandscape ? 920 : 560)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -216,6 +217,16 @@ struct DriveModeView: View {
         .onChange(of: model.routeCoordinates.count) { _, _ in
             navigation.updateGuidance(userCoordinate: model.currentCoordinate())
         }
+        .task(id: navigation.guidance != nil) {
+            // Guidance must keep advancing while the car is stopped, paused or
+            // recording is off. Keying this to route points froze the last
+            // instruction until the next point was appended.
+            guard navigation.guidance != nil else { return }
+            while !Task.isCancelled {
+                navigation.updateGuidance(userCoordinate: model.currentCoordinate())
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
         .onDisappear {
             media.stopMonitoring()
         }
@@ -226,6 +237,15 @@ struct DriveModeView: View {
             Button("Keep driving", role: .cancel) { }
         } message: {
             Text("The recorded drive summary and route will be saved to your history.")
+        }
+        .confirmationDialog("Leave Drive Mode?", isPresented: $showingExitConfirmation, titleVisibility: .visible) {
+            Button("Leave and stop navigation", role: .destructive) {
+                navigation.stopNavigation()
+                onClose()
+            }
+            Button("Stay", role: .cancel) { }
+        } message: {
+            Text("An in-app route is running. Leaving Drive Mode ends it.")
         }
         .sheet(isPresented: $showingNavigationSheet) {
             inAppNavigationSheet
@@ -241,10 +261,27 @@ struct DriveModeView: View {
 
     // MARK: - Top Bar
 
+    /// Closing the cover tears down the sheet's view-scoped controllers, so a
+    /// running route would be destroyed by a stray tap next to the layout pill.
+    private func requestClose() {
+        if navigation.guidance != nil {
+            showingExitConfirmation = true
+        } else {
+            onClose()
+        }
+    }
+
+    /// MapKit draws its logo and Legal link in the bottom-leading corner.
+    /// Reserve that band instead of covering it with the control stack.
+    private func bottomInset(isLandscape: Bool) -> CGFloat {
+        let base: CGFloat = isLandscape ? 8 : 12
+        return selectedLayout == .navigation ? base + 24 : base
+    }
+
     private func topBar(isLandscape: Bool) -> some View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                Button(action: onClose) {
+                Button(action: requestClose) {
                     Image(systemName: "xmark")
                         .modifier(AdaptiveFont(size: 16, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
@@ -261,6 +298,11 @@ struct DriveModeView: View {
                 Spacer(minLength: 4)
 
                 if !isLandscape {
+                    // Pause must be readable in portrait too; only the idle
+                    // state can drop the pill to keep the bar from crowding.
+                    if model.driveState == .paused || model.driveState == .finishing {
+                        driveStatePill
+                    }
                     gpsBadgeCompact
                 } else {
                     driveStatePill
@@ -611,23 +653,25 @@ struct DriveModeView: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 12) {
-                compactStripMetric(title: "DIST", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
-                Rectangle().fill(SpeedometerStyle.foreground.opacity(0.14)).frame(width: 1, height: 28)
-                compactStripMetric(title: "TIME", value: cockpitDuration(duration))
-                Rectangle().fill(SpeedometerStyle.foreground.opacity(0.14)).frame(width: 1, height: 28)
-                if let guidance = navigation.guidance, !guidance.hasArrived {
-                    compactStripMetric(
-                        title: "ETA",
-                        value: NavigationManeuverHelper.formattedETA(guidance.expectedTravelTime)
-                    )
-                } else {
-                    compactStripMetric(title: "MOVING", value: cockpitDuration(model.movingTime(at: now)))
+            if !isLandscape {
+                HStack(spacing: 12) {
+                    compactStripMetric(title: "DIST", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
+                    Rectangle().fill(SpeedometerStyle.foreground.opacity(0.14)).frame(width: 1, height: 28)
+                    compactStripMetric(title: "TIME", value: cockpitDuration(duration))
+                    Rectangle().fill(SpeedometerStyle.foreground.opacity(0.14)).frame(width: 1, height: 28)
+                    if let guidance = navigation.guidance, !guidance.hasArrived {
+                        compactStripMetric(
+                            title: "ETA",
+                            value: NavigationManeuverHelper.formattedETA(guidance.expectedTravelTime)
+                        )
+                    } else {
+                        compactStripMetric(title: "MOVING", value: cockpitDuration(model.movingTime(at: now)))
+                    }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .veluraGlassCard(cornerRadius: 20)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .veluraGlassCard(cornerRadius: 20)
         }
     }
 

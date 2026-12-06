@@ -22,6 +22,10 @@ struct ContentView: View {
     @ObservedObject private var appearance = AppAppearance.shared
     @StateObject private var model = SpeedometerModel()
     @StateObject private var driveHistoryStore = DriveHistoryStore.shared
+    // Kept on the shell, not on the cover: closing Drive Mode used to destroy a
+    // running in-app route and its media session.
+    @StateObject private var driveModeMedia = DriveMediaController()
+    @StateObject private var driveModeNavigation = InAppNavigationController()
     @AppStorage("speedometer.selectedRange") private var selectedRange = 100
     @AppStorage("speedometer.customRange") private var customRange = 160
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
@@ -96,7 +100,11 @@ struct ContentView: View {
             }
         }
         .fullScreenCover(isPresented: $showsDriveMode) {
-            DriveModeView(model: model) {
+            DriveModeView(
+                model: model,
+                media: driveModeMedia,
+                navigation: driveModeNavigation
+            ) {
                 showsDriveMode = false
             }
         }

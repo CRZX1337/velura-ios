@@ -83,7 +83,8 @@ struct ActiveDriveView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 10)
+            // Keep MapKit's logo and Legal link clear of the summary card.
+            .padding(.bottom, 34)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }

@@ -182,7 +182,8 @@ struct DriveRouteView: View {
                 }
                 .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 14 : 22)
                 .padding(.top, 10)
-                .padding(.bottom, 12)
+                // Keep MapKit's logo and Legal link clear of the summary card.
+                .padding(.bottom, 34)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
                 .zIndex(1)

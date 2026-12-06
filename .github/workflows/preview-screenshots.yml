@@ -8,8 +8,10 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - "main"
       - "harness/**"
       - "glass/**"
+      - "rework/**"
     paths:
       - "Velura/**"
       - "VeluraLiveActivity/**"
@@ -54,7 +56,12 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl location "$UDID" set 48.137154,11.576124 || true
+          # A fixed coordinate produced screenshots where every drive read
+          # 0 km/h with no route. Waypoints + speed simulate a real drive.
+          xcrun simctl location "$UDID" start --speed=14 --interval=1 \
+            48.137154,11.576124 48.141500,11.582000 48.147000,11.590000 \
+            48.152500,11.600000 48.158000,11.612000 || \
+            xcrun simctl location "$UDID" set 48.137154,11.576124 || true
           xcrun simctl ui "$UDID" appearance dark || true
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 

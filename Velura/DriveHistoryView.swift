@@ -26,6 +26,7 @@ struct DriveHistoryView: View {
     @State private var filter: HistoryFilter = .all
     @State private var searchText = ""
     @State private var showingClearConfirmation = false
+    @State private var deletedDrive: DriveRecord?
     @State private var isSearchPresented = false
     @State private var showingInsights = false
     @Namespace private var filterSelectionNamespace
@@ -193,7 +194,10 @@ struct DriveHistoryView: View {
                                             }
                                             .contextMenu {
                                                 Button(role: .destructive) {
-                                                    withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) { store.delete(drive.id) }
+                                                    withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) {
+                                                        deletedDrive = drive
+                                                        store.delete(drive.id)
+                                                    }
                                                 } label: {
                                                     Label("Delete drive", systemImage: "trash")
                                                 }
@@ -236,6 +240,38 @@ struct DriveHistoryView: View {
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .preferredColorScheme(appearance.preferredColorScheme)
+        .overlay(alignment: .bottom) {
+            if let deleted = deletedDrive {
+                HStack(spacing: 12) {
+                    Text("Drive deleted")
+                        .modifier(AdaptiveFont(size: 15, weight: .medium))
+                        .foregroundStyle(SpeedometerStyle.foreground)
+                    Spacer(minLength: 8)
+                    Button("Undo") {
+                        withAnimation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion)) {
+                            store.add(deleted)
+                            deletedDrive = nil
+                        }
+                    }
+                    .modifier(AdaptiveFont(size: 15, weight: .semibold))
+                    .foregroundStyle(SpeedometerStyle.accent)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .veluraGlassCard(cornerRadius: 20)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+                .transition(VeluraMotion.transition(.move(edge: .bottom).combined(with: .opacity), reduceMotion: reduceMotion))
+            }
+        }
+        .task(id: deletedDrive?.id) {
+            guard deletedDrive != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            withAnimation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion)) {
+                deletedDrive = nil
+            }
+        }
         .sensoryFeedback(.selection, trigger: filter)
         .navigationDestination(isPresented: $showingInsights) {
             DrivingInsightsView()

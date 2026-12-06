@@ -32,22 +32,37 @@ final class VeluraScreenShots: XCTestCase {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
 
-        // The simulator's TCC grant is applied after install, but a fresh runner can still
-        // surface the system alert. Wait once for the alert, then answer it.
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let alert = springboard.alerts.firstMatch
-        if alert.waitForExistence(timeout: 8) {
+        // The simulator's TCC grant is applied after install, but the test runner
+        // reinstalls the app and a new cdhash invalidates it. Answer the prompt
+        // through an interruption monitor *and* explicitly after launch, because
+        // the alert can arrive seconds later when the session starts.
+        addUIInterruptionMonitor(withDescription: "Location permission") { alert in
             for label in ["Allow While Using App", "Allow Once", "Allow"] {
                 let button = alert.buttons[label]
                 if button.exists {
                     button.tap()
-                    break
+                    return true
                 }
             }
+            return false
         }
+        allowLocationIfNeeded()
 
         // Let glass settle and the first location fix arrive.
         sleep(3)
+    }
+
+    private func allowLocationIfNeeded() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = springboard.alerts.firstMatch
+        guard alert.waitForExistence(timeout: 8) else { return }
+        for label in ["Allow While Using App", "Allow Once", "Allow"] {
+            let button = alert.buttons[label]
+            if button.exists {
+                button.tap()
+                return
+            }
+        }
     }
 
     func testCaptureOnboarding() throws {
@@ -55,6 +70,7 @@ final class VeluraScreenShots: XCTestCase {
         app.launchArguments = ["-uiOnboarding"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
         sleep(2)
 
         capture("00-onboarding-welcome")
