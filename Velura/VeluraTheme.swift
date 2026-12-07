@@ -20,7 +20,7 @@ enum VeluraTheme {
 
     /// Type scale. Explicit sizes go through `AdaptiveFont`, which now follows
     /// the system curve; these constants only keep the steps consistent.
-    enum Type {
+    enum Typography {
         static let display: CGFloat = 96
         static let title: CGFloat = 28
         static let sectionTitle: CGFloat = 22

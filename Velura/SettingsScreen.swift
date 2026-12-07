@@ -143,10 +143,6 @@ struct SettingsScreen: View {
         appearanceSection
     }
 
-    private var displayedRangeMaximum: Double {
-        usesMiles ? rangeMaximum * 0.621371 : rangeMaximum
-    }
-
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
