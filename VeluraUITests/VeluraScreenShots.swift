@@ -128,6 +128,11 @@ final class VeluraScreenShots: XCTestCase {
         sleep(8)
         capture("10-speed-active-drive")
 
+        // Cockpit while a route exists: proves the live band, not just idle.
+        openDriveMode()
+        capture("10b-drive-mode-active")
+        closeDriveMode()
+
         if tapTab("Drives") {
             capture("11-drives-active-accessory")
             XCTAssertTrue(tapTab("Drive"), "Could not return to Drive after the accessory capture.")
