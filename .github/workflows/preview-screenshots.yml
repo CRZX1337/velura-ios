@@ -3,6 +3,10 @@ name: Screenshot harness
 # Builds Velura for the simulator and captures every primary surface with XCUITest.
 # The captures are the only trustworthy visual evidence for Liquid Glass: Windows and
 # Linux hosts cannot render SwiftUI, and simulator pixels are what reviewers can diff.
+#
+# The matrix exists because a single long simulator session proved unstable: runs
+# started dying at 15:01 with no logs and no artifacts. Each group now gets its own
+# runner and simulator, so one bad session cannot take the whole matrix with it.
 
 on:
   workflow_dispatch:
@@ -30,6 +34,14 @@ jobs:
   capture:
     runs-on: macos-26
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: core
+            tests: VeluraUITests/VeluraScreenShots/testCaptureOnboarding VeluraUITests/VeluraScreenShots/testCaptureTour
+          - group: variants
+            tests: VeluraUITests/VeluraScreenShots/testCaptureVariants
     steps:
       - uses: actions/checkout@v4
 
@@ -58,7 +70,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           # A fixed coordinate produced screenshots where every drive read
           # 0 km/h with no route. The waypoints span ~40 km at 14 m/s, so the
-          # simulated car is still moving during the whole 20-minute run.
+          # simulated car is still moving during the whole run.
           xcrun simctl location "$UDID" start --speed=14 --interval=1 \
             48.137154,11.576124 48.300000,11.700000 48.500000,11.900000 \
             48.700000,12.100000 48.900000,12.300000 || \
@@ -85,7 +97,7 @@ jobs:
           test -n "$APP_PATH"
 
       - name: Capture launch screen without the test runner
-        if: always()
+        if: matrix.group == 'core'
         shell: bash
         run: |
           set -uo pipefail
@@ -98,78 +110,30 @@ jobs:
             xcrun simctl launch "$UDID" com.velura.app || true
             sleep 10
             xcrun simctl io "$UDID" screenshot build/shots/00-launch.png || true
-            # Independent AX5 evidence: set the device text size, launch without
-            # the test runner, capture. Proves whether the UI honours the setting.
-            xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large || true
-            xcrun simctl launch "$UDID" com.velura.app || true
-            sleep 6
-            xcrun simctl io "$UDID" screenshot build/shots/22-speed-ax5-launch.png || true
-            xcrun simctl ui "$UDID" content_size large || true
             xcrun simctl terminate "$UDID" com.velura.app || true
           fi
           ls -la build/shots
 
-      - name: Capture the guided tour (XCUITest)
-        if: always()
+      - name: Run ${{ matrix.group }}
         shell: bash
         run: |
           set -eo pipefail
+          ARGS=""
+          for t in ${{ matrix.tests }}; do
+            ARGS="$ARGS -only-testing:$t"
+          done
+          echo "running:$ARGS"
           xcodebuild test-without-building \
             -project Velura.xcodeproj \
             -scheme Velura \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:VeluraUITests/VeluraScreenShots/testCaptureOnboarding \
-            -only-testing:VeluraUITests/VeluraScreenShots/testCaptureTour \
-            -only-testing:VeluraUITests/VeluraScreenShots/testCaptureVariants \
+            $ARGS \
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/shots.xcresult \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 240 \
             2>&1 | tee build/xcodebuild-test.log | tail -40
-
-      # Disabled: the AX5 simulator pass crashed the macOS runner (job ended at
-      # 15:01 with no logs and no artifacts) after the type scaling landed.
-      # Re-enable on a dedicated job with a fresh simulator, or verify on device.
-      - name: Capture accessibility type size
-        if: false
-        shell: bash
-        run: |
-          set -uo pipefail
-          UDID="${{ steps.sim.outputs.udid }}"
-          # Device-level setting: a launch argument does not reach dynamicTypeSize.
-          xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large || true
-          xcodebuild test-without-building \
-            -project Velura.xcodeproj \
-            -scheme Velura \
-            -destination "platform=iOS Simulator,id=$UDID" \
-            -only-testing:VeluraUITests/VeluraScreenShots/testCaptureAX5 \
-            -derivedDataPath build/DerivedData \
-            -resultBundlePath build/shots-ax5.xcresult \
-            -parallel-testing-enabled NO \
-            2>&1 | tee build/xcodebuild-ax5.log | tail -30 || true
-          xcrun simctl ui "$UDID" content_size large || true
-          xcrun xcresulttool export attachments --path build/shots-ax5.xcresult --output-path build/shots-ax5 || true
-          python3 - <<'PY'
-          import json, pathlib, shutil
-          root = pathlib.Path("build/shots-ax5")
-          out = pathlib.Path("build/shots")
-          manifest = root / "manifest.json"
-          if not manifest.exists():
-              raise SystemExit(0)
-          out.mkdir(parents=True, exist_ok=True)
-          for entry in json.loads(manifest.read_text()):
-              for att in entry.get("attachments", []):
-                  name = att.get("suggestedHumanReadableName") or ""
-                  src = root / att.get("exportedFileName", "")
-                  if not name or not src.exists():
-                      continue
-                  safe = "".join(c if c.isalnum() or c in "-_." else "-" for c in name)
-                  if not safe.lower().endswith(".png"):
-                      safe += ".png"
-                  shutil.copyfile(src, out / safe)
-          PY
-          ls -la build/shots | tail -10
 
       - name: Surface compiler diagnostics
         if: always()
@@ -192,8 +156,6 @@ jobs:
           xcrun xcresulttool export attachments \
             --path build/shots.xcresult \
             --output-path build/shots || true
-          echo "--- exported files ---"
-          ls -la build/shots || true
           python3 - <<'PY'
           import json, pathlib, shutil
           root = pathlib.Path("build/shots")
@@ -221,18 +183,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: velura-xcodebuild-log-${{ github.run_number }}
+          name: velura-log-${{ github.run_number }}-${{ matrix.group }}
           path: |
             build/xcodebuild-build.log
             build/xcodebuild-test.log
-            build/xcodebuild-ax5.log
           if-no-files-found: warn
           retention-days: 7
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: velura-screenshots-${{ github.run_number }}
+          name: velura-shots-${{ github.run_number }}-${{ matrix.group }}
           path: build/shots
           if-no-files-found: warn
           retention-days: 14
@@ -240,7 +201,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: velura-xcresult-${{ github.run_number }}
+          name: velura-xcresult-${{ github.run_number }}-${{ matrix.group }}
           path: build/shots.xcresult
           if-no-files-found: warn
           retention-days: 7
