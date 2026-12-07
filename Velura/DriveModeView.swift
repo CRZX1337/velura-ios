@@ -478,31 +478,88 @@ struct DriveModeView: View {
     }
 
     private var cockpitRouteBand: some View {
-        Map(initialPosition: .automatic, interactionModes: []) {
-            UserAnnotation()
+        // Drawing the recorded path costs nothing; a second live Map at 96 pt
+        // was enough to make the CI simulator unstable.
+        GeometryReader { geometry in
+            let points = bandCoordinates
+            let bounds = bandBounds(points)
 
-            let planned = navigation.routeCoordinates
-            if planned.count > 1 {
-                MapPolyline(coordinates: planned)
-                    .stroke(SpeedometerStyle.mint.opacity(0.92), lineWidth: 5)
-            }
+            ZStack {
+                SpeedometerStyle.foreground.opacity(0.04)
 
-            ForEach(routeSegments.indices, id: \.self) { index in
-                let segment = routeSegments[index]
-                if segment.count > 1 {
-                    MapPolyline(coordinates: segment)
-                        .stroke(SpeedometerStyle.accent, lineWidth: 4)
+                if points.count > 1 {
+                    Canvas { context, size in
+                        var path = Path()
+                        for (index, point) in points.enumerated() {
+                            let position = bandPosition(point, bounds: bounds, size: size)
+                            if index == 0 {
+                                path.move(to: position)
+                            } else {
+                                path.addLine(to: position)
+                            }
+                        }
+                        context.stroke(
+                            path,
+                            with: .color(SpeedometerStyle.accent),
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+                        )
+                    }
+                    .padding(10)
                 }
+
+                VStack {
+                    HStack {
+                        Label("Live route", systemImage: "location.north.line.fill")
+                            .modifier(AdaptiveFont(size: 11, weight: .semibold))
+                            .foregroundStyle(SpeedometerStyle.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .veluraContentCapsule()
+                        Spacer()
+                    }
+                    Spacer()
+                }
+                .padding(8)
             }
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-        .allowsHitTesting(false)
         .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous)
                 .stroke(VeluraTheme.Color.hairline, lineWidth: 0.5)
         }
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Live route preview")
+    }
+
+    private var bandCoordinates: [CLLocationCoordinate2D] {
+        let recorded = model.routeCoordinates.map {
+            CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
+        }
+        if recorded.count > 1 { return recorded }
+        return navigation.routeCoordinates
+    }
+
+    private func bandBounds(_ points: [CLLocationCoordinate2D]) -> (minLat: Double, maxLat: Double, minLon: Double, maxLon: Double) {
+        let lats = points.map(\.latitude)
+        let lons = points.map(\.longitude)
+        return (
+            lats.min() ?? 0,
+            lats.max() ?? 1,
+            lons.min() ?? 0,
+            lons.max() ?? 1
+        )
+    }
+
+    private func bandPosition(
+        _ point: CLLocationCoordinate2D,
+        bounds: (minLat: Double, maxLat: Double, minLon: Double, maxLon: Double),
+        size: CGSize
+    ) -> CGPoint {
+        let latSpan = max(bounds.maxLat - bounds.minLat, 0.0001)
+        let lonSpan = max(bounds.maxLon - bounds.minLon, 0.0001)
+        let x = (point.longitude - bounds.minLon) / lonSpan * size.width
+        let y = (bounds.maxLat - point.latitude) / latSpan * size.height
+        return CGPoint(x: x, y: y)
     }
 
     private func cockpitMetricStrip(
