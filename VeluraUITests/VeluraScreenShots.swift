@@ -190,20 +190,6 @@ final class VeluraScreenShots: XCTestCase {
             "-uiTesting",
             "-speedometer.firstLaunchSetup.completed", "YES",
             "-speedometer.appearance.mode", "dark",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
-        ]
-        app.launch()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
-        allowLocationIfNeeded()
-        sleep(3)
-        capture("18-speed-ax5")
-        if tapTab("Settings") { capture("19-settings-ax5") }
-
-        app.terminate()
-        app.launchArguments = [
-            "-uiTesting",
-            "-speedometer.firstLaunchSetup.completed", "YES",
-            "-speedometer.appearance.mode", "dark",
         ]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
@@ -217,6 +203,23 @@ final class VeluraScreenShots: XCTestCase {
         closeDriveMode()
         XCUIDevice.shared.orientation = .portrait
         sleep(1)
+    }
+
+    /// Runs in its own xcodebuild pass: the simulator content size is a device
+    /// setting, and a launch argument does not change @Environment(\.dynamicTypeSize).
+    func testCaptureAX5() throws {
+        app.terminate()
+        app.launchArguments = [
+            "-uiTesting",
+            "-speedometer.firstLaunchSetup.completed", "YES",
+            "-speedometer.appearance.mode", "dark",
+        ]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
+        sleep(3)
+        capture("18-speed-ax5")
+        if tapTab("Settings") { capture("19-settings-ax5") }
     }
 
     // MARK: - Helpers

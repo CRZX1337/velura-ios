@@ -119,6 +119,46 @@ jobs:
             -default-test-execution-time-allowance 240 \
             2>&1 | tee build/xcodebuild-test.log | tail -40
 
+      - name: Capture accessibility type size
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          UDID="${{ steps.sim.outputs.udid }}"
+          # Device-level setting: a launch argument does not reach dynamicTypeSize.
+          xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large || true
+          xcodebuild test-without-building \
+            -project Velura.xcodeproj \
+            -scheme Velura \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:VeluraUITests/VeluraScreenShots/testCaptureAX5 \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/shots-ax5.xcresult \
+            -parallel-testing-enabled NO \
+            2>&1 | tee build/xcodebuild-ax5.log | tail -30 || true
+          xcrun simctl ui "$UDID" content_size large || true
+          xcrun xcresulttool export attachments --path build/shots-ax5.xcresult --output-path build/shots-ax5 || true
+          python3 - <<'PY'
+          import json, pathlib, shutil
+          root = pathlib.Path("build/shots-ax5")
+          out = pathlib.Path("build/shots")
+          manifest = root / "manifest.json"
+          if not manifest.exists():
+              raise SystemExit(0)
+          out.mkdir(parents=True, exist_ok=True)
+          for entry in json.loads(manifest.read_text()):
+              for att in entry.get("attachments", []):
+                  name = att.get("suggestedHumanReadableName") or ""
+                  src = root / att.get("exportedFileName", "")
+                  if not name or not src.exists():
+                      continue
+                  safe = "".join(c if c.isalnum() or c in "-_." else "-" for c in name)
+                  if not safe.lower().endswith(".png"):
+                      safe += ".png"
+                  shutil.copyfile(src, out / safe)
+          PY
+          ls -la build/shots | tail -10
+
       - name: Surface compiler diagnostics
         if: always()
         shell: bash
@@ -173,6 +213,7 @@ jobs:
           path: |
             build/xcodebuild-build.log
             build/xcodebuild-test.log
+            build/xcodebuild-ax5.log
           if-no-files-found: warn
           retention-days: 7
 

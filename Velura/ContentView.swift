@@ -29,21 +29,14 @@ struct ContentView: View {
     @State private var showsAccelerationTest = false
     @State private var pendingActiveDriveMapRequest = false
     @State private var selectedTab: MainTab = .drive
-    @Namespace private var rangeSelectionNamespace
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var unit: String { usesMiles ? "mph" : "km/h" }
-    private var unitConversion: Double { usesMiles ? 0.621371 : 1 }
     private var displayedSpeed: Double { usesMiles ? model.displaySpeedKmh * 0.621371 : model.displaySpeedKmh }
-    private func displayedSpeed(for speedKmh: Double) -> Double { speedKmh * unitConversion }
     private var rangeMaximum: Double { Double(selectedRange == -1 ? customRange : selectedRange) }
     private var displayedWarningThreshold: Double { usesMiles ? overspeedThresholdKmh * 0.621371 : overspeedThresholdKmh }
-    private var gaugePreviewProgress: Double {
-        guard rangeMaximum > 0 else { return 0 }
-        return min(max(displayedSpeed / rangeMaximum, 0), 1)
-    }
     private var warningThresholdRange: ClosedRange<Double> {
         let conversion = usesMiles ? 0.621371 : 1.0
         return (20.0 * conversion)...(240.0 * conversion)
