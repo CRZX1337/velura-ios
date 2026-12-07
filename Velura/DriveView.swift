@@ -324,20 +324,31 @@ struct DriveView: View {
             VStack(spacing: 10) {
                 primaryButton
 
-                HStack(spacing: 10) {
-                    secondaryButton(
-                        title: "Drive Mode",
-                        symbol: "steeringwheel",
-                        id: "drive-mode",
-                        action: onOpenDriveMode
-                    )
-
-                    moreMenu
+                if isAccessibilitySize {
+                    // Two capsules side by side truncate "Drive Mode" at AX sizes.
+                    VStack(spacing: 10) {
+                        driveModeButton
+                        moreMenu
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        driveModeButton
+                        moreMenu
+                    }
                 }
             }
         }
         .animation(motion, value: model.isSessionActive)
         .animation(motion, value: model.hasUnfinishedSession)
+    }
+
+    private var driveModeButton: some View {
+        secondaryButton(
+            title: "Drive Mode",
+            symbol: "steeringwheel",
+            id: "drive-mode",
+            action: onOpenDriveMode
+        )
     }
 
     private var moreMenu: some View {
@@ -434,8 +445,8 @@ struct DriveView: View {
                     .modifier(AdaptiveFont(size: 13, weight: .semibold))
                 Text(title)
                     .modifier(AdaptiveFont(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(SpeedometerStyle.foreground)
             .frame(maxWidth: .infinity)
