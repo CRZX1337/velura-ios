@@ -60,7 +60,7 @@ struct DriveModeView: View {
     @AppStorage("speedometer.selectedRange") private var selectedRange = 100
     @AppStorage("speedometer.customRange") private var customRange = 160
     @AppStorage("speedometer.driveMode.layout") private var layoutRawValue = DriveModeLayout.classic.rawValue
-    @AppStorage("speedometer.driveMode.showsMediaWidget") private var showsMediaWidget = false
+    @AppStorage("speedometer.driveMode.showsMediaWidget") private var showsMediaWidget = true
     @AppStorage("speedometer.driveMode.destination") private var savedDestination = ""
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -297,15 +297,11 @@ struct DriveModeView: View {
 
                 Spacer(minLength: 4)
 
-                if !isLandscape {
-                    // Pause must be readable in portrait too; only the idle
-                    // state can drop the pill to keep the bar from crowding.
-                    if model.driveState == .paused || model.driveState == .finishing {
-                        driveStatePill
-                    }
-                    gpsBadgeCompact
-                } else {
-                    driveStatePill
+                // The drive state is the primary status: it stays visible in
+                // both orientations. GPS accuracy folds into the same pill in
+                // portrait, where there is no room for a second capsule.
+                driveStatePill
+                if isLandscape {
                     gpsBadgeCompact
                 }
 
@@ -424,6 +420,13 @@ struct DriveModeView: View {
                 .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(0.8)
                 .foregroundStyle(SpeedometerStyle.foreground)
+
+            if model.isGPSReadingReliable {
+                Text(gpsShortLabel)
+                    .modifier(AdaptiveFont(size: 11, weight: .medium).monospacedDigit())
+                    .foregroundStyle(SpeedometerStyle.secondary)
+                    .lineLimit(1)
+            }
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
@@ -465,7 +468,86 @@ struct DriveModeView: View {
         return model.isSessionActive ? "GPS…" : "GPS"
     }
 
+
+    // MARK: - Cockpit band + strip
+
+    private var hasCockpitRoute: Bool {
+        !model.routeCoordinates.isEmpty
+            || !navigation.routeCoordinates.isEmpty
+            || navigation.guidance != nil
+    }
+
+    private var cockpitRouteBand: some View {
+        Map(initialPosition: .automatic, interactionModes: []) {
+            UserAnnotation()
+
+            let planned = navigation.routeCoordinates
+            if planned.count > 1 {
+                MapPolyline(coordinates: planned)
+                    .stroke(SpeedometerStyle.mint.opacity(0.92), lineWidth: 5)
+            }
+
+            ForEach(routeSegments.indices, id: \.self) { index in
+                let segment = routeSegments[index]
+                if segment.count > 1 {
+                    MapPolyline(coordinates: segment)
+                        .stroke(SpeedometerStyle.accent, lineWidth: 4)
+                }
+            }
+        }
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .allowsHitTesting(false)
+        .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous)
+                .stroke(VeluraTheme.Color.hairline, lineWidth: 0.5)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func cockpitMetricStrip(
+        avgSpeed: Double,
+        topSpeed: Double,
+        distance: Double,
+        duration: TimeInterval
+    ) -> some View {
+        HStack(spacing: 0) {
+            cockpitStripMetric("AVG", value: "\(Int(avgSpeed.rounded())) \(speedUnit)")
+            cockpitStripDivider
+            cockpitStripMetric("MAX", value: "\(Int(topSpeed.rounded())) \(speedUnit)")
+            cockpitStripDivider
+            cockpitStripMetric("DIST", value: String(format: "%.1f %@", distance, distanceUnit))
+            cockpitStripDivider
+            cockpitStripMetric("TIME", value: cockpitDuration(duration))
+        }
+        .padding(.vertical, 12)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
+    }
+
+    private func cockpitStripMetric(_ title: String, value: String) -> some View {
+        VStack(spacing: 4) {
+            Text(title)
+                .modifier(AdaptiveFont(size: 11, weight: .semibold))
+                .foregroundStyle(SpeedometerStyle.secondary)
+                .lineLimit(1)
+            Text(value)
+                .modifier(AdaptiveFont(size: 16, weight: .semibold).monospacedDigit())
+                .foregroundStyle(SpeedometerStyle.foreground)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var cockpitStripDivider: some View {
+        Rectangle()
+            .fill(SpeedometerStyle.foreground.opacity(0.14))
+            .frame(width: 1, height: 26)
+    }
+
     // MARK: - 1. Classic Cockpit
+
 
     @ViewBuilder
     private func classicCockpit(size: CGSize, isLandscape: Bool, now: Date) -> some View {
@@ -499,31 +581,35 @@ struct DriveModeView: View {
                 .frame(maxWidth: .infinity)
             }
         } else {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    VeluraGauge(
-                        speed: displayedSpeed,
-                        maximum: rangeMaximum,
-                        unit: speedUnit,
-                        style: gaugeStyle,
-                        isOverspeed: model.isOverspeedWarningActive
-                    )
-                    .frame(height: min(max(size.height * 0.34, 220), 300))
-                    .scaleEffect(reduceMotion ? 1 : (hasAppeared ? 1 : 0.96))
-                    .opacity(hasAppeared ? 1 : 0)
+            VStack(spacing: 14) {
+                VeluraGauge(
+                    speed: displayedSpeed,
+                    maximum: rangeMaximum,
+                    unit: speedUnit,
+                    style: gaugeStyle,
+                    isOverspeed: model.isOverspeedWarningActive
+                )
+                .frame(height: min(max(size.height * 0.32, 200), 290))
+                .scaleEffect(reduceMotion ? 1 : (hasAppeared ? 1 : 0.96))
+                .opacity(hasAppeared ? 1 : 0)
 
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                        spacing: 10
-                    ) {
-                        cockpitMetricTile(title: "AVG SPEED", value: "\(Int(avgSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.accent)
-                        cockpitMetricTile(title: "MAX SPEED", value: "\(Int(displayedTopSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.mint)
-                        cockpitMetricTile(title: "DISTANCE", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
-                        cockpitMetricTile(title: "DURATION", value: cockpitDuration(duration))
-                    }
+                // A thin live map replaces the four-tile wall: the driver gets
+                // positional context without paying for a full map screen.
+                if hasCockpitRoute {
+                    cockpitRouteBand
+                        .frame(height: 96)
+                        .transition(VeluraMotion.transition(.opacity.combined(with: .move(edge: .bottom)), reduceMotion: reduceMotion))
                 }
-                .padding(.vertical, 2)
+
+                cockpitMetricStrip(
+                    avgSpeed: avgSpeed,
+                    topSpeed: displayedTopSpeed,
+                    distance: displayedDistance,
+                    duration: duration
+                )
             }
+            .padding(.vertical, 2)
+            .animation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion), value: hasCockpitRoute)
         }
     }
 
