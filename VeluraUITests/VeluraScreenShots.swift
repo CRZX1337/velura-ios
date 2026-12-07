@@ -211,6 +211,7 @@ final class VeluraScreenShots: XCTestCase {
         app.terminate()
         app.launchArguments = [
             "-uiTesting",
+            "-uiTestingAX5",
             "-speedometer.firstLaunchSetup.completed", "YES",
             "-speedometer.appearance.mode", "dark",
         ]
