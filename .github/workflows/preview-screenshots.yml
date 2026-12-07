@@ -118,7 +118,9 @@ jobs:
             -project Velura.xcodeproj \
             -scheme Velura \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:VeluraUITests/VeluraScreenShots \
+            -only-testing:VeluraUITests/VeluraScreenShots/testCaptureOnboarding \
+            -only-testing:VeluraUITests/VeluraScreenShots/testCaptureTour \
+            -only-testing:VeluraUITests/VeluraScreenShots/testCaptureVariants \
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/shots.xcresult \
             -parallel-testing-enabled NO \
