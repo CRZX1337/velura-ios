@@ -152,7 +152,7 @@ struct DriveView: View {
             if model.hasUnfinishedSession {
                 Button(action: onResetRequested) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 13, weight: .semibold))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -177,7 +177,7 @@ struct DriveView: View {
                 .frame(width: 7, height: 7)
 
             Text(gpsLabel)
-                .font(.system(size: 12, weight: .medium))
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
                 .lineLimit(1)
@@ -187,7 +187,7 @@ struct DriveView: View {
                     .fill(SpeedometerStyle.foreground.opacity(0.16))
                     .frame(width: 1, height: 12)
                 Text("REC")
-                    .font(.system(size: 11, weight: .bold))
+                    .modifier(AdaptiveFont(size: 11, weight: .bold))
                     .tracking(0.8)
                     .foregroundStyle(SpeedometerStyle.warning)
             }
@@ -289,13 +289,13 @@ struct DriveView: View {
     private func metricRow(_ metric: MetricValue, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 5) {
             Text(metric.title)
-                .font(.system(size: 12, weight: .medium))
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
 
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(metric.value)
-                    .font(.system(size: 22, weight: .semibold).monospacedDigit())
+                    .modifier(AdaptiveFont(size: 22, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.foreground)
                     .contentTransition(.numericText())
                     .animation(
@@ -306,7 +306,7 @@ struct DriveView: View {
 
                 if let unit = metric.unit {
                     Text(unit)
-                        .font(.system(size: 11, weight: .medium))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                 }
@@ -376,9 +376,9 @@ struct DriveView: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 13, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
                 Text("More")
-                    .font(.system(size: 13, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
             }
             .foregroundStyle(SpeedometerStyle.foreground)
             .frame(maxWidth: .infinity)
@@ -403,11 +403,11 @@ struct DriveView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: primarySymbol)
-                    .font(.system(size: 17, weight: .bold))
+                    .modifier(AdaptiveFont(size: 17, weight: .bold))
                     .contentTransition(.symbolEffect(.replace))
 
                 Text(primaryTitle)
-                    .font(.system(size: 17, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 17, weight: .semibold))
                     .contentTransition(.opacity)
                     .lineLimit(1)
             }
@@ -431,9 +431,9 @@ struct DriveView: View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -463,7 +463,7 @@ struct DriveView: View {
 
     private var safetyNote: some View {
         Text("GPS speed is an estimate. Drive safely.")
-            .font(.system(size: 12, weight: .medium))
+            .modifier(AdaptiveFont(size: 12, weight: .medium))
             .foregroundStyle(SpeedometerStyle.secondary)
             .multilineTextAlignment(.center)
             .padding(.top, 2)
