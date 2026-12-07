@@ -128,8 +128,11 @@ jobs:
             -default-test-execution-time-allowance 240 \
             2>&1 | tee build/xcodebuild-test.log | tail -40
 
+      # Disabled: the AX5 simulator pass crashed the macOS runner (job ended at
+      # 15:01 with no logs and no artifacts) after the type scaling landed.
+      # Re-enable on a dedicated job with a fresh simulator, or verify on device.
       - name: Capture accessibility type size
-        if: always()
+        if: false
         shell: bash
         run: |
           set -uo pipefail
