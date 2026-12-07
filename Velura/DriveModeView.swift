@@ -420,6 +420,8 @@ struct DriveModeView: View {
                 .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(0.8)
                 .foregroundStyle(SpeedometerStyle.foreground)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
 
             if model.isGPSReadingReliable {
                 Text(gpsShortLabel)
@@ -430,6 +432,7 @@ struct DriveModeView: View {
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
+        .fixedSize(horizontal: true, vertical: false)
         .veluraGlassCapsule()
         .glassEffectID("drive-mode-state", in: cockpitHeaderNamespace)
     }
