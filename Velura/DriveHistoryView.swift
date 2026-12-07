@@ -46,7 +46,7 @@ struct DriveHistoryView: View {
         case .all:
             return store.drives
         case .thisWeek:
-            guard let interval = Calendar.current.dateInterval(of: .weekOfYear, for: .now) else { return [] }
+            guard let interval = DrivingInsightsCalculator.calendarWithMondayStart().dateInterval(of: .weekOfYear, for: .now) else { return [] }
             return store.drives.filter { interval.contains($0.date) }
         case .thisMonth:
             return monthDrives
@@ -62,7 +62,9 @@ struct DriveHistoryView: View {
     }
 
     private var filteredDrives: [DriveRecord] {
-        let calendar = Calendar.current
+        // Same Monday-start week as Insights; Sunday-start made the two screens
+        // disagree about what "this week" means.
+        let calendar = DrivingInsightsCalculator.calendarWithMondayStart()
         let now = Date.now
         let dateFilteredDrives: [DriveRecord]
         switch filter {
@@ -820,6 +822,22 @@ private struct DriveDetailView: View {
                     .padding(.vertical, 17)
                     .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
                     .veluraReveal(index: 0, appeared: hasAppeared, reduceMotion: reduceMotion)
+
+                    // The row promises more than three numbers: paused time and
+                    // the moving average are stored, so the detail shows them.
+                    if let moving = drive.movingDuration, moving > 0 {
+                        HStack(spacing: 0) {
+                            detailMetric(title: "MOVING", value: detailedDuration(moving))
+                            detailDivider
+                            detailMetric(title: "AVG", value: "\(Int(averageSpeed(for: drive).rounded())) \(speedUnit)")
+                            detailDivider
+                            detailMetric(title: "PAUSED", value: detailedDuration(max(0, drive.duration - moving)))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 17)
+                        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
+                        .veluraReveal(index: 1, appeared: hasAppeared, reduceMotion: reduceMotion)
+                    }
 
                     GlassEffectContainer(spacing: 12) {
                         VStack(spacing: 12) {

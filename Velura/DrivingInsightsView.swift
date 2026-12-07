@@ -10,6 +10,9 @@ struct DrivingInsightsView: View {
     @State private var selectedPeriod: InsightsPeriod = .week
     @State private var selectedBucketIndex: Int?
     @State private var hasAppeared = false
+    /// The summary walks every route point for elevation; recomputing it ten
+    /// times per body pass turned a period switch into a multi-second hang.
+    @State private var cachedSummary: (key: String, value: DrivingInsightsSummary)?
     @Namespace private var periodSelectionNamespace
 
     private var distanceUnit: String { usesMiles ? "mi" : "km" }
@@ -22,8 +25,15 @@ struct DrivingInsightsView: View {
         DrivingInsightsCalculator.drives(in: selectedPeriod, from: store.drives)
     }
 
+    private var summaryCacheKey: String {
+        "\(selectedPeriod.rawValue)-\(store.drives.count)-\(store.isLoading)"
+    }
+
     private var summary: DrivingInsightsSummary {
-        DrivingInsightsCalculator.summarize(drives: currentDrives)
+        if let cachedSummary, cachedSummary.key == summaryCacheKey {
+            return cachedSummary.value
+        }
+        return DrivingInsightsCalculator.summarize(drives: currentDrives)
     }
 
     private var previousDistanceKm: Double? {
@@ -156,6 +166,11 @@ struct DrivingInsightsView: View {
             withAnimation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion)) {
                 hasAppeared = true
             }
+        }
+        .task(id: summaryCacheKey) {
+            let key = summaryCacheKey
+            let value = DrivingInsightsCalculator.summarize(drives: currentDrives)
+            cachedSummary = (key, value)
         }
     }
 
