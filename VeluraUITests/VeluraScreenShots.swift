@@ -135,8 +135,8 @@ final class VeluraScreenShots: XCTestCase {
             XCTFail("Drives tab missing before the accessory capture.")
         }
 
-        let finish = app.buttons["drive.finish"].firstMatch
-        XCTAssertTrue(finish.waitForExistence(timeout: 6), "Finish control missing.")
+        let finish = menuItem("drive.finish")
+        XCTAssertTrue(finish.exists, "Finish control missing.")
         finish.tap()
         let confirm = app.buttons["Finish & save"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 6), "Finish confirmation missing.")
@@ -272,11 +272,25 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openAccelerationTest() -> Bool {
-        let trigger = app.buttons["drive.test"].firstMatch
-        guard trigger.waitForExistence(timeout: 6) else { return false }
+        let trigger = menuItem("drive.test")
+        guard trigger.exists else { return false }
         trigger.tap()
         sleep(2)
         return true
+    }
+
+    /// Secondary actions live in the More menu. Opens it once when the target is
+    /// not already on screen and returns the resolved element.
+    @discardableResult
+    private func menuItem(_ identifier: String) -> XCUIElement {
+        let direct = app.buttons[identifier].firstMatch
+        if direct.waitForExistence(timeout: 2) { return direct }
+        let more = app.buttons["drive.more"].firstMatch
+        if more.waitForExistence(timeout: 4) {
+            more.tap()
+            _ = direct.waitForExistence(timeout: 3)
+        }
+        return direct
     }
 
     private func closeAccelerationTest() {
