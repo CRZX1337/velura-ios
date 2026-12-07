@@ -950,6 +950,12 @@ private struct DriveDetailView: View {
         }
     }
 
+    private func averageSpeed(for drive: DriveRecord) -> Double {
+        let seconds = drive.movingDuration ?? drive.duration
+        guard seconds > 0 else { return 0 }
+        return drive.distanceKm / (seconds / 3_600) * (usesMiles ? 0.621371 : 1)
+    }
+
     private var detailDivider: some View {
         Rectangle()
             .fill(SpeedometerStyle.foreground.opacity(0.12))
