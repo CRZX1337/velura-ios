@@ -98,6 +98,13 @@ jobs:
             xcrun simctl launch "$UDID" com.velura.app || true
             sleep 10
             xcrun simctl io "$UDID" screenshot build/shots/00-launch.png || true
+            # Independent AX5 evidence: set the device text size, launch without
+            # the test runner, capture. Proves whether the UI honours the setting.
+            xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large || true
+            xcrun simctl launch "$UDID" com.velura.app || true
+            sleep 6
+            xcrun simctl io "$UDID" screenshot build/shots/22-speed-ax5-launch.png || true
+            xcrun simctl ui "$UDID" content_size large || true
             xcrun simctl terminate "$UDID" com.velura.app || true
           fi
           ls -la build/shots
