@@ -807,3 +807,28 @@ private final class GPXXMLValidator: NSObject, XMLParserDelegate {
         }
     }
 }
+
+@Suite("Appearance migration")
+struct AppearanceMigrationTests {
+    /// Retired values must keep loading: an install that picked "Twin ring"
+    /// before the redesign should land on Ring, not reset to the default.
+    @Test func retiredDialStylesMapOntoTheCuratedOnes() {
+        #expect(SpeedometerDialStyle(rawValue: "sport") == .classic)
+        #expect(SpeedometerDialStyle(rawValue: "fullCircle") == .classic)
+        #expect(SpeedometerDialStyle(rawValue: "twinRing") == .minimal)
+        #expect(SpeedometerDialStyle(rawValue: "segmentedRing") == .minimal)
+        #expect(SpeedometerDialStyle(rawValue: "segmentedLED") == .digitalHUD)
+        #expect(SpeedometerDialStyle(rawValue: "verticalBar") == .digitalHUD)
+        #expect(SpeedometerDialStyle(rawValue: "classic") == .classic)
+        #expect(SpeedometerDialStyle(rawValue: "not-a-dial") == nil)
+    }
+
+    @Test func retiredThemesAndModesFallBackToTheBrandPalette() {
+        #expect(AppearanceTheme(rawValue: "ocean") == .midnight)
+        #expect(AppearanceTheme(rawValue: "custom") == .midnight)
+        #expect(AppearanceTheme(rawValue: "daylight") == .midnight)
+        // The palette appearance mode is gone; the app maps it to System.
+        #expect(AppAppearanceMode(rawValue: "palette") == nil)
+        #expect(AppAppearanceMode(rawValue: "system") == .system)
+    }
+}

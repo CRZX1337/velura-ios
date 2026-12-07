@@ -38,13 +38,15 @@ struct SettingsScreen: View {
 
     private var settingsScreen: some View {
         Form {
-            Section("Drive") {
-                Picker("Units", selection: $usesMiles) {
+            Section("Units") {
+                Picker("Distance and speed", selection: $usesMiles) {
                     Text("km/h").tag(false)
                     Text("mph").tag(true)
                 }
                 .pickerStyle(.segmented)
+            }
 
+            Section("Driving") {
                 Toggle("Keep screen awake", isOn: $keepScreenAwake)
                 Toggle("Speed warning", isOn: $overspeedWarningEnabled)
 
@@ -60,20 +62,20 @@ struct SettingsScreen: View {
                 value: overspeedWarningEnabled
             )
 
-            Section("Display") {
-                NavigationLink {
-                    rangeSettingsPage
-                } label: {
-                    LabeledContent("Dial range", value: "0–\(Int(displayedRangeMaximum.rounded())) \(unit)")
-                }
-
+            Section("Appearance") {
                 NavigationLink {
                     appearanceSettingsPage
                 } label: {
                     LabeledContent(
-                        "Appearance",
+                        "Theme and dial",
                         value: "\(appearance.appearanceMode.title) · \(appearance.dialStyle.curatedTitle)"
                     )
+                }
+
+                NavigationLink {
+                    rangeSettingsPage
+                } label: {
+                    LabeledContent("Dial range", value: "0–\(Int(displayedRangeMaximum.rounded())) \(unit)")
                 }
             }
 
@@ -82,7 +84,7 @@ struct SettingsScreen: View {
             } header: {
                 Text("About")
             } footer: {
-                Text("GPS status shows signal accuracy on the Drive screen. Speed is estimated from GPS.")
+                Text("Speed and signal accuracy are estimated from GPS, on this iPhone. Nothing is uploaded.")
                     .foregroundStyle(SpeedometerStyle.secondary.opacity(0.9))
             }
         }

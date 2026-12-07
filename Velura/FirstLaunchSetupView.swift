@@ -92,13 +92,13 @@ struct FirstLaunchSetupView: View {
     private var brandMark: some View {
         VStack(spacing: 8) {
             Image(systemName: "gauge.with.dots.needle.67percent")
-                .font(.system(size: 30, weight: .medium))
+                .modifier(AdaptiveFont(size: 30, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.accent)
                 .symbolRenderingMode(.hierarchical)
                 .accessibilityHidden(true)
 
             Text("VELURA")
-                .font(.system(size: 12, weight: .semibold))
+                .modifier(AdaptiveFont(size: 12, weight: .semibold))
                 .tracking(5)
                 .foregroundStyle(SpeedometerStyle.foreground.opacity(0.85))
                 .padding(.leading, 5)
@@ -112,21 +112,21 @@ struct FirstLaunchSetupView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Know your drive.")
-                .font(.system(size: 40, weight: .bold))
+                .modifier(AdaptiveFont(size: 40, weight: .bold))
                 .tracking(-1.2)
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("Live speed, saved routes and a cockpit built for the road — measured from GPS, stored on this iPhone.")
-                .font(.system(size: 17, weight: .regular))
+                .modifier(AdaptiveFont(size: 17, weight: .regular))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 7) {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 12, weight: .semibold))
                 Text("Your drives stay on this iPhone.")
-                    .font(.system(size: 13, weight: .medium))
+                    .modifier(AdaptiveFont(size: 13, weight: .medium))
             }
             .foregroundStyle(SpeedometerStyle.secondary.opacity(0.95))
 
@@ -152,7 +152,7 @@ struct FirstLaunchSetupView: View {
                 advance()
             } label: {
                 Text("Continue")
-                    .font(.system(size: 17, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 17, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 54)
@@ -169,10 +169,10 @@ struct FirstLaunchSetupView: View {
     private func fact(_ symbol: String, _ title: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .modifier(AdaptiveFont(size: 15, weight: .semibold))
                 .foregroundStyle(SpeedometerStyle.accent)
             Text(title)
-                .font(.system(size: 14, weight: .medium))
+                .modifier(AdaptiveFont(size: 14, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary.opacity(0.95))
         }
         .accessibilityElement(children: .combine)
@@ -183,27 +183,27 @@ struct FirstLaunchSetupView: View {
     private var location: some View {
         VStack(alignment: .leading, spacing: 16) {
             Image(systemName: needsSettings ? "location.slash" : "location.circle")
-                .font(.system(size: 46, weight: .light))
+                .modifier(AdaptiveFont(size: 46, weight: .light))
                 .foregroundStyle(needsSettings ? SpeedometerStyle.warning : SpeedometerStyle.accent)
                 .symbolRenderingMode(.hierarchical)
                 .contentTransition(.symbolEffect(.replace))
                 .accessibilityHidden(true)
 
             Text("Location, only while driving.")
-                .font(.system(size: 32, weight: .bold))
+                .modifier(AdaptiveFont(size: 32, weight: .bold))
                 .tracking(-0.8)
                 .foregroundStyle(SpeedometerStyle.foreground)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(locationDetail)
-                .font(.system(size: 16, weight: .regular))
+                .modifier(AdaptiveFont(size: 16, weight: .regular))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: 10) {
                 Button(action: handlePrimaryAction) {
                     Text(primaryTitle)
-                        .font(.system(size: 17, weight: .semibold))
+                        .modifier(AdaptiveFont(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 54)
@@ -216,7 +216,7 @@ struct FirstLaunchSetupView: View {
                 if !isLocationAuthorized {
                     Button(action: onContinue) {
                         Text("Not now")
-                            .font(.system(size: 16, weight: .medium))
+                            .modifier(AdaptiveFont(size: 16, weight: .medium))
                             .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 48)
