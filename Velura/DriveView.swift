@@ -81,8 +81,7 @@ struct DriveView: View {
                     }
                     .padding(.horizontal, geometry.size.width < 380 ? 16 : 20)
                     .padding(.top, 6)
-                    // Landscape floats the tab bar over the content; reserve it.
-                    .padding(.bottom, compact ? 96 : 28)
+                    .padding(.bottom, 28)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
                 }
