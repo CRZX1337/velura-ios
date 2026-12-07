@@ -186,6 +186,10 @@ final class VeluraScreenShots: XCTestCase {
         if tapTab("Settings") { capture("17-settings-light") }
 
         app.terminate()
+        // Rotate before launch: doing it afterwards left the window in portrait,
+        // and every "landscape" capture was a portrait screenshot.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
         app.launchArguments = [
             "-uiTesting",
             "-speedometer.firstLaunchSetup.completed", "YES",
@@ -194,9 +198,13 @@ final class VeluraScreenShots: XCTestCase {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
         allowLocationIfNeeded()
-        sleep(2)
-        XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
+        let window = app.windows.firstMatch
+        XCTAssertGreaterThan(
+            window.frame.width,
+            window.frame.height,
+            "Device did not rotate; the landscape capture would be portrait."
+        )
         capture("20-speed-landscape")
         openDriveMode()
         capture("21-drive-mode-landscape")
