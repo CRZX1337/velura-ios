@@ -209,6 +209,7 @@ struct FirstLaunchSetupView: View {
                 }
                 .buttonStyle(.glassProminent)
                 .tint(SpeedometerStyle.deepAccent)
+                .accessibilityIdentifier("onboarding.continue")
                 .accessibilityHint(primaryHint)
 
                 if !isLocationAuthorized {

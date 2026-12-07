@@ -102,9 +102,9 @@ struct DriveModeView: View {
 
     private var gaugeStyle: VeluraGaugeStyle {
         switch appearance.dialStyle {
-        case .minimal, .twinRing, .segmentedRing:
+        case .minimal:
             .ring
-        case .digitalHUD, .verticalBar:
+        case .digitalHUD:
             .digital
         default:
             .arc

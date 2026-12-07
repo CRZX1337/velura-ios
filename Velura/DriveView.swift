@@ -37,9 +37,9 @@ struct DriveView: View {
 
     private var gaugeStyle: VeluraGaugeStyle {
         switch appearance.dialStyle {
-        case .minimal, .twinRing, .segmentedRing:
+        case .minimal:
             .ring
-        case .digitalHUD, .verticalBar:
+        case .digitalHUD:
             .digital
         default:
             .arc
@@ -307,6 +307,7 @@ struct DriveView: View {
         .buttonStyle(.glassProminent)
         .tint(SpeedometerStyle.deepAccent)
         .disabled(model.isDriveStorageLoading || model.isFinishingSession)
+        .accessibilityIdentifier("drive.primaryAction")
         .accessibilityHint(model.isSessionActive ? "Pauses GPS tracking and drive statistics" : "Starts or resumes GPS speed and trip tracking")
     }
 
@@ -333,6 +334,7 @@ struct DriveView: View {
             .glassEffectID(id, in: controlsNamespace)
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
+        .accessibilityIdentifier("drive." + id)
     }
 
     private var primaryTitle: String {

@@ -232,6 +232,7 @@ struct DriveHistoryView: View {
                     Image(systemName: "chart.bar.xaxis")
                 }
                 .accessibilityLabel("Driving insights")
+                .accessibilityIdentifier("history.insights")
             }
 
             ToolbarItem(placement: .topBarTrailing) {

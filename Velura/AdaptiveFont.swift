@@ -1,12 +1,21 @@
 import SwiftUI
 
+/// Scales an explicit point size with the system's Dynamic Type curve.
+///
+/// The previous version multiplied by a hand-written table that topped out at
+/// 2.08, while the system reaches roughly 3.1 at AX5 — so accessibility text
+/// under-scaled on every screen that used it.
 struct AdaptiveFont: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric private var scaledSize: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+    private var usesMonospacedDigits = false
 
-    let size: CGFloat
-    var weight: Font.Weight = .regular
-    var design: Font.Design = .default
-    var usesMonospacedDigits = false
+    init(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) {
+        _scaledSize = ScaledMetric(wrappedValue: size, relativeTo: .body)
+        self.weight = weight
+        self.design = design
+    }
 
     func monospacedDigit() -> Self {
         var copy = self
@@ -15,27 +24,7 @@ struct AdaptiveFont: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let font = Font.system(size: size * dynamicTypeSize.veluraScaleFactor, weight: weight, design: design)
+        let font = Font.system(size: scaledSize, weight: weight, design: design)
         content.font(usesMonospacedDigits ? font.monospacedDigit() : font)
-    }
-}
-
-extension DynamicTypeSize {
-    var veluraScaleFactor: CGFloat {
-        switch self {
-        case .xSmall: 0.9
-        case .small: 0.95
-        case .medium: 0.98
-        case .large: 1
-        case .xLarge: 1.08
-        case .xxLarge: 1.17
-        case .xxxLarge: 1.27
-        case .accessibility1: 1.42
-        case .accessibility2: 1.58
-        case .accessibility3: 1.75
-        case .accessibility4: 1.91
-        case .accessibility5: 2.08
-        @unknown default: 1
-        }
     }
 }

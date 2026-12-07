@@ -74,7 +74,7 @@ final class VeluraScreenShots: XCTestCase {
         sleep(2)
 
         capture("00-onboarding-welcome")
-        let cont = app.buttons["Continue"].firstMatch
+        let cont = app.buttons["onboarding.continue"].firstMatch
         XCTAssertTrue(cont.waitForExistence(timeout: 8), "Onboarding continue button missing.")
         cont.tap()
         sleep(2)
@@ -83,7 +83,7 @@ final class VeluraScreenShots: XCTestCase {
 
     func testCaptureTour() throws {
         XCTAssertTrue(
-            app.buttons["Start drive"].firstMatch.waitForExistence(timeout: 10),
+            app.buttons["drive.primaryAction"].firstMatch.waitForExistence(timeout: 10),
             "Tour did not land on the Drive screen (onboarding still visible)."
         )
         capture("01-speed")
@@ -116,12 +116,12 @@ final class VeluraScreenShots: XCTestCase {
         if tapTab("Drive") { capture("08-speed-after-tour") } else { XCTFail("Drive tab missing.") }
 
         // Active drive and its saved record, in the same launch: no relaunch, no onboarding.
-        let start = app.buttons["Start drive"].firstMatch
+        let start = app.buttons["drive.primaryAction"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 8), "Start drive missing before active capture.")
         start.tap()
         sleep(10)
         XCTAssertTrue(
-            app.buttons["Pause"].firstMatch.waitForExistence(timeout: 10),
+            app.buttons["drive.primaryAction"].firstMatch.waitForExistence(timeout: 10),
             "Drive did not enter the active state; location authorization is missing."
         )
         // Give the location stream time to produce a non-zero speed and distance.
@@ -135,7 +135,7 @@ final class VeluraScreenShots: XCTestCase {
             XCTFail("Drives tab missing before the accessory capture.")
         }
 
-        let finish = app.buttons["Finish"].firstMatch
+        let finish = app.buttons["drive.finish"].firstMatch
         XCTAssertTrue(finish.waitForExistence(timeout: 6), "Finish control missing.")
         finish.tap()
         let confirm = app.buttons["Finish & save"].firstMatch
@@ -190,7 +190,7 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openDriveMode() {
-        let entry = app.buttons["Drive Mode"].firstMatch
+        let entry = app.buttons["drive.drive-mode"].firstMatch
         if entry.waitForExistence(timeout: 6) {
             entry.tap()
         }
@@ -206,7 +206,7 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openInsights() {
-        let insightsButton = app.buttons["Driving insights"].firstMatch
+        let insightsButton = app.buttons["history.insights"].firstMatch
         if insightsButton.waitForExistence(timeout: 6) {
             insightsButton.tap()
             sleep(3)
@@ -216,7 +216,7 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openAccelerationTest() -> Bool {
-        let trigger = app.buttons["0–100"].firstMatch
+        let trigger = app.buttons["drive.test"].firstMatch
         guard trigger.waitForExistence(timeout: 6) else { return false }
         trigger.tap()
         sleep(2)
