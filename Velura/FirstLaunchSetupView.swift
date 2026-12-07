@@ -159,6 +159,7 @@ struct FirstLaunchSetupView: View {
             }
             .buttonStyle(.glassProminent)
             .tint(SpeedometerStyle.deepAccent)
+            .accessibilityIdentifier("onboarding.continue")
             .padding(.top, 6)
 
         }
