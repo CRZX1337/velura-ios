@@ -119,11 +119,13 @@ final class VeluraScreenShots: XCTestCase {
         let start = app.buttons["Start drive"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 8), "Start drive missing before active capture.")
         start.tap()
-        sleep(4)
+        sleep(10)
         XCTAssertTrue(
             app.buttons["Pause"].firstMatch.waitForExistence(timeout: 10),
             "Drive did not enter the active state; location authorization is missing."
         )
+        // Give the location stream time to produce a non-zero speed and distance.
+        sleep(8)
         capture("10-speed-active-drive")
 
         if tapTab("Drives") {
