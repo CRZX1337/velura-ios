@@ -127,7 +127,7 @@ struct ContentView: View {
     private var speedWarningDetails: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("SPEED WARNING")
-                .modifier(AdaptiveFont(size: 10, weight: .bold))
+                .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(1.1)
                 .foregroundStyle(SpeedometerStyle.warning)
             Text("Limit \(Int(displayedWarningThreshold.rounded())) \(unit)")
@@ -257,7 +257,7 @@ struct ContentView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .veluraGlassCard(
-            cornerRadius: 18,
+            cornerRadius: VeluraTheme.Radius.card,
             tint: SpeedometerStyle.warning.opacity(0.22)
         )
         .accessibilityElement(children: .combine)

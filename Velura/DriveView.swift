@@ -142,7 +142,7 @@ struct DriveView: View {
                     .fill(SpeedometerStyle.foreground.opacity(0.16))
                     .frame(width: 1, height: 12)
                 Text("REC")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .tracking(0.8)
                     .foregroundStyle(SpeedometerStyle.warning)
             }
@@ -184,7 +184,7 @@ struct DriveView: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 15)
-            .veluraContentCard(cornerRadius: 22)
+            .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         }
     }
 

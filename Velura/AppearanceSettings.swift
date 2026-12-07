@@ -188,43 +188,59 @@ final class AppAppearance: ObservableObject {
         }
     }
 
+    /// Signal cyan is the one interactive colour. Light mode uses a darker
+    /// step so it keeps 4.5:1 on white.
     var accent: Color {
         switch appearanceMode {
-        case .light: Color(red: 0.10, green: 0.38, blue: 0.75)
-        case .dark: Color(red: 0.29, green: 0.57, blue: 0.98)
-        case .system: Color(uiColor: .systemBlue)
+        case .light: Color(red: 0.05, green: 0.49, blue: 0.66)
+        case .dark: Color(red: 0.27, green: 0.79, blue: 0.98)
+        case .system: Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.27, green: 0.79, blue: 0.98, alpha: 1)
+                : UIColor(red: 0.05, green: 0.49, blue: 0.66, alpha: 1)
+        })
         }
     }
 
+    /// Text drawn on top of `accent`.
     var accentForeground: Color {
         switch appearanceMode {
-        case .light, .dark, .system: .white
+        case .light: .white
+        case .dark: Color(red: 0.02, green: 0.09, blue: 0.12)
+        case .system: Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.02, green: 0.09, blue: 0.12, alpha: 1)
+                : .white
+        })
         }
     }
 
     var mint: Color {
         switch appearanceMode {
-        case .light: Color(red: 0.10, green: 0.46, blue: 0.33)
-        case .dark: Color(red: 0.32, green: 0.84, blue: 0.63)
-        case .system: Color(uiColor: .systemGreen)
+        case .light: Color(red: 0.07, green: 0.42, blue: 0.30)
+        case .dark: Color(red: 0.34, green: 0.91, blue: 0.73)
+        case .system: Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.34, green: 0.91, blue: 0.73, alpha: 1)
+                : UIColor(red: 0.07, green: 0.42, blue: 0.30, alpha: 1)
+        })
         }
     }
 
     var warning: Color {
         switch appearanceMode {
-        case .light: Color(red: 0.72, green: 0.16, blue: 0.13)
-        case .dark: Color(red: 1.0, green: 0.36, blue: 0.33)
-        case .system: Color(uiColor: .systemRed)
+        case .light: Color(red: 0.70, green: 0.15, blue: 0.12)
+        case .dark: Color(red: 1.0, green: 0.34, blue: 0.31)
+        case .system: Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 1.0, green: 0.34, blue: 0.31, alpha: 1)
+                : UIColor(red: 0.70, green: 0.15, blue: 0.12, alpha: 1)
+        })
         }
     }
 
-    var deepAccent: Color {
-        switch appearanceMode {
-        case .light: Color(red: 0.06, green: 0.30, blue: 0.60)
-        case .dark: Color(red: 0.10, green: 0.42, blue: 0.72)
-        case .system: Color(uiColor: .systemBlue)
-        }
-    }
+    /// Filled-button colour: dark enough for white labels in every mode.
+    var deepAccent: Color { Color(red: 0.04, green: 0.43, blue: 0.54) }
 }
 
 private func relativeLuminance(of color: Color) -> Double {

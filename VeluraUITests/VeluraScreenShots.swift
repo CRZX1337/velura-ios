@@ -167,6 +167,58 @@ final class VeluraScreenShots: XCTestCase {
         }
     }
 
+    /// Light appearance, accessibility text sizes and landscape. The matrix used
+    /// to be dark-only at the default size, so neither variant was ever seen
+    /// before shipping.
+    func testCaptureVariants() throws {
+        app.terminate()
+        app.launchArguments = [
+            "-uiTesting",
+            "-speedometer.firstLaunchSetup.completed", "YES",
+            "-speedometer.appearance.mode", "light",
+        ]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
+        sleep(3)
+        capture("15-speed-light")
+        if tapTab("Drives") { capture("16-drives-light") }
+        if tapTab("Settings") { capture("17-settings-light") }
+
+        app.terminate()
+        app.launchArguments = [
+            "-uiTesting",
+            "-speedometer.firstLaunchSetup.completed", "YES",
+            "-speedometer.appearance.mode", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
+        sleep(3)
+        capture("18-speed-ax5")
+        if tapTab("Settings") { capture("19-settings-ax5") }
+
+        app.terminate()
+        app.launchArguments = [
+            "-uiTesting",
+            "-speedometer.firstLaunchSetup.completed", "YES",
+            "-speedometer.appearance.mode", "dark",
+        ]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
+        sleep(2)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        capture("20-speed-landscape")
+        openDriveMode()
+        capture("21-drive-mode-landscape")
+        closeDriveMode()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
     // MARK: - Helpers
 
     private func capture(_ name: String) {

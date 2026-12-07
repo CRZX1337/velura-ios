@@ -259,7 +259,7 @@ struct DriveHistoryView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .veluraGlassCard(cornerRadius: 20)
+                .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
                 .transition(VeluraMotion.transition(.move(edge: .bottom).combined(with: .opacity), reduceMotion: reduceMotion))
@@ -350,7 +350,7 @@ struct DriveHistoryView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
         .padding(.horizontal, 16)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private var filterEmptyState: some View {
@@ -381,7 +381,7 @@ struct DriveHistoryView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
         .padding(.horizontal, 16)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private func monthSummary(compact: Bool) -> some View {
@@ -417,7 +417,7 @@ struct DriveHistoryView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 17)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(summaryTitle.capitalized) driving summary")
     }
@@ -525,7 +525,7 @@ struct DriveHistoryView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 42)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .padding(.top, 3)
     }
 }
@@ -587,8 +587,8 @@ private struct DriveHistoryRow: View {
             }
             .padding(.horizontal, 11)
             .padding(.vertical, compact ? 11 : 7)
-            .veluraContentCard(cornerRadius: 22)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
+            .contentShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous))
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
         .accessibilityLabel("Drive at \(drive.date.formatted(date: .omitted, time: .shortened)), \(String(format: "%.1f", displayedDistance)) \(usesMiles ? "miles" : "kilometres"), top speed \(Int(displayedTopSpeed.rounded())) \(usesMiles ? "miles per hour" : "kilometres per hour")")
@@ -599,9 +599,9 @@ private struct DriveHistoryRow: View {
         DriveRoutePreview(routeCoordinates: drive.routeCoordinates)
             .frame(width: 68, height: 56)
             .matchedTransitionSource(id: drive.id, in: transitionNamespace)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.thumbnail, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: VeluraTheme.Radius.thumbnail, style: .continuous)
                     .stroke(SpeedometerStyle.foreground.opacity(0.08), lineWidth: 1)
             }
     }
@@ -698,14 +698,14 @@ private struct DriveRoutePreview: View {
                     Image(systemName: "map")
                         .modifier(AdaptiveFont(size: 17, weight: .light))
                     Text("No route")
-                        .modifier(AdaptiveFont(size: 8, weight: .medium))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                 }
                 .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(SpeedometerStyle.background)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.thumbnail, style: .continuous))
         .accessibilityHidden(true)
     }
 
@@ -818,7 +818,7 @@ private struct DriveDetailView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 17)
-                    .veluraContentCard(cornerRadius: 22)
+                    .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
                     .veluraReveal(index: 0, appeared: hasAppeared, reduceMotion: reduceMotion)
 
                     GlassEffectContainer(spacing: 12) {
@@ -941,7 +941,7 @@ private struct DriveDetailView: View {
     private func detailMetric(title: String, value: String) -> some View {
         VStack(spacing: 7) {
             Text(title)
-                .modifier(AdaptiveFont(size: 10, weight: .semibold))
+                .modifier(AdaptiveFont(size: 11, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(SpeedometerStyle.secondary)
             Text(value)

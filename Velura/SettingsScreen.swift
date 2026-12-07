@@ -242,7 +242,7 @@ struct SettingsScreen: View {
                 Text(String(format: "%.0f", displayedSpeed))
                     .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                 Text(unit)
-                    .modifier(AdaptiveFont(size: 5, weight: .medium))
+                    .modifier(AdaptiveFont(size: 11, weight: .medium))
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
             .foregroundStyle(SpeedometerStyle.foreground)
@@ -262,7 +262,7 @@ struct SettingsScreen: View {
                 Spacer()
                 Text("\(Int(rangeMaximum))")
             }
-            .modifier(AdaptiveFont(size: 5, weight: .medium).monospacedDigit())
+            .modifier(AdaptiveFont(size: 11, weight: .medium).monospacedDigit())
             .foregroundStyle(SpeedometerStyle.secondary)
         }
         .frame(width: 60, height: 40)
@@ -270,7 +270,7 @@ struct SettingsScreen: View {
 
     private var dialRangeHeading: some View {
         Text("DIAL RANGE")
-            .modifier(AdaptiveFont(size: 10, weight: .bold))
+            .modifier(AdaptiveFont(size: 11, weight: .bold))
             .tracking(1.4)
             .foregroundStyle(SpeedometerStyle.secondary)
     }
@@ -351,7 +351,7 @@ struct SettingsScreen: View {
                             }
                         }
                     }
-                    .modifier(AdaptiveFont(size: 9, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 11, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.secondary.opacity(0.8))
                 }
                 .transition(VeluraMotion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
@@ -359,7 +359,7 @@ struct SettingsScreen: View {
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 13)
-        .veluraContentCard(cornerRadius: 21)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .animation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion), value: selectedRange)
     }
 

@@ -611,7 +611,7 @@ struct DriveModeView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .veluraGlassCard(
-                    cornerRadius: 22,
+                    cornerRadius: VeluraTheme.Radius.card,
                     tint: model.isOverspeedWarningActive ? SpeedometerStyle.warning.opacity(0.18) : nil
                 )
 
@@ -670,7 +670,7 @@ struct DriveModeView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .veluraGlassCard(cornerRadius: 20)
+                .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card)
             }
         }
     }
@@ -678,7 +678,7 @@ struct DriveModeView: View {
     private func inAppGuidanceBanner(_ guidance: ActiveRouteGuidance) -> some View {
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: VeluraTheme.Radius.control, style: .continuous)
                     .fill(SpeedometerStyle.mint.opacity(0.2))
                 Image(systemName: guidance.nextManeuverSymbol)
                     .modifier(AdaptiveFont(size: 18, weight: .bold))
@@ -721,7 +721,7 @@ struct DriveModeView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .veluraGlassCard(cornerRadius: 20, tint: SpeedometerStyle.mint.opacity(0.12))
+        .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card, tint: SpeedometerStyle.mint.opacity(0.12))
     }
 
     private func mapCameraButton(
@@ -805,7 +805,7 @@ struct DriveModeView: View {
                             .scaledToFill()
                     } else {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            RoundedRectangle(cornerRadius: VeluraTheme.Radius.control, style: .continuous)
                                 .fill(mediaSourceColor.opacity(0.18))
                             Image(systemName: media.source.symbol)
                                 .modifier(AdaptiveFont(size: 16, weight: .semibold))
@@ -814,7 +814,7 @@ struct DriveModeView: View {
                     }
                 }
                 .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.control, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
                     Circle()
                         .fill(mediaSourceColor)
@@ -952,7 +952,7 @@ struct DriveModeView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .veluraContentCard(cornerRadius: 20)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private var mediaSourceColor: Color {
@@ -1051,7 +1051,7 @@ struct DriveModeView: View {
                 }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 48)
-                .veluraGlassCard(cornerRadius: 16)
+                .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card)
 
                 if let error = navigation.errorMessage {
                     Text(error)
@@ -1089,7 +1089,7 @@ struct DriveModeView: View {
                                     }
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 11)
-                                    .veluraContentCard(cornerRadius: 16)
+                                    .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
                                 }
                                 .buttonStyle(VeluraGlassPressButtonStyle())
                             }
@@ -1140,7 +1140,7 @@ struct DriveModeView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("SPOTIFY CLIENT ID")
-                        .modifier(AdaptiveFont(size: 10, weight: .bold))
+                        .modifier(AdaptiveFont(size: 11, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(SpeedometerStyle.secondary)
                     TextField("Paste Client ID from Spotify Developer Dashboard", text: $spotifyClientIDDraft)
@@ -1149,12 +1149,12 @@ struct DriveModeView: View {
                         .autocorrectionDisabled()
                         .padding(.horizontal, 12)
                         .frame(minHeight: 46)
-                        .veluraContentCard(cornerRadius: 14)
+                        .veluraContentCard(cornerRadius: VeluraTheme.Radius.thumbnail)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("REDIRECT URI")
-                        .modifier(AdaptiveFont(size: 10, weight: .bold))
+                        .modifier(AdaptiveFont(size: 11, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(SpeedometerStyle.secondary)
                     Text(DriveMediaController.spotifyRedirectURI)
@@ -1281,7 +1281,7 @@ struct DriveModeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .veluraContentCard(cornerRadius: 20)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .accessibilityElement(children: .combine)
     }
 
@@ -1294,7 +1294,7 @@ struct DriveModeView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(title)
-                .modifier(AdaptiveFont(size: 9, weight: .bold))
+                .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(0.7)
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
