@@ -99,6 +99,8 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published var drivePersistenceErrorMessage: String?
     @Published var showDriveRecoveryChoice = false
     @Published private(set) var accelerationPreset = 50
+    /// A test run must never become a drive record.
+    private(set) var isAccelerationTest = false
     @Published private(set) var customAccelerationTargetKmh = 80
     @Published private(set) var accelerationTargetKmh = 50.0
     @Published private(set) var accelerationState: AccelerationTestState = .ready
@@ -507,12 +509,14 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             locationManager.requestWhenInUseAuthorization()
         case .denied, .restricted:
             pendingAccelerationArm = false
+            isAccelerationTest = false
             accelerationState = .ready
             showLocationAlert = true
         case .authorizedAlways, .authorizedWhenInUse:
             beginSession()
         @unknown default:
             pendingAccelerationArm = false
+            isAccelerationTest = false
             accelerationState = .ready
             showLocationAlert = true
         }
@@ -528,8 +532,10 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         startSession()
     }
 
+    static let accelerationPresetValuesKmh: [Int] = [20, 50, 100, 200, 97, 161]
+
     func selectAccelerationPreset(_ preset: Int) {
-        guard [20, 50, 100].contains(preset) else { return }
+        guard Self.accelerationPresetValuesKmh.contains(preset) else { return }
         accelerationPreset = preset
         accelerationTargetKmh = Double(preset)
         defaults.set(preset, forKey: "speedometer.acceleration.preset")
@@ -562,6 +568,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         accelerationState = .waitingForMovement
         canBeginAccelerationRun = hasCurrentGPSFix && rawSpeedKmh < accelerationStartThresholdKmh
 
+        isAccelerationTest = true
         guard isSessionActive else {
             pendingAccelerationArm = true
             startSession()
@@ -570,6 +577,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func resetAccelerationTest() {
+        isAccelerationTest = false
         pendingAccelerationArm = false
         canBeginAccelerationRun = false
         accelerationRunStartedAt = nil
@@ -679,6 +687,14 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         completePendingGap(at: finishedAt)
         let duration = elapsedTime(at: finishedAt)
         guard duration > 0 else {
+            endDriveLiveActivity(at: finishedAt)
+            resetSession()
+            return
+        }
+
+        if isAccelerationTest {
+            isAccelerationTest = false
+            isFinishingSession = false
             endDriveLiveActivity(at: finishedAt)
             resetSession()
             return
@@ -1259,7 +1275,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let presetKey = "speedometer.acceleration.preset"
         let customTargetKey = "speedometer.acceleration.customTarget"
         let savedPreset = defaults.object(forKey: presetKey) as? Int ?? 100
-        accelerationPreset = [20, 50, 100, -1].contains(savedPreset) ? savedPreset : 50
+        accelerationPreset = (Self.accelerationPresetValuesKmh + [-1]).contains(savedPreset) ? savedPreset : 50
         customAccelerationTargetKmh = min(max(defaults.object(forKey: customTargetKey) as? Int ?? 80, 20), 240)
         accelerationTargetKmh = accelerationPreset == -1
             ? Double(customAccelerationTargetKmh)

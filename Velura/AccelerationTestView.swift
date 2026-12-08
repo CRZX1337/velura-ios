@@ -83,18 +83,14 @@ struct AccelerationTestView: View {
         Group {
             if isStacked {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
-                    presetTargetButton(20)
-                    presetTargetButton(50)
-                    presetTargetButton(100)
+                    ForEach(presetValues, id: \.self) { presetTargetButton($0) }
                     customTargetButton
                 }
                 .padding(5)
                 .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
             } else {
                 HStack(spacing: 4) {
-                    presetTargetButton(20)
-                    presetTargetButton(50)
-                    presetTargetButton(100)
+                    ForEach(presetValues, id: \.self) { presetTargetButton($0) }
                     customTargetButton
                 }
                 .padding(5)
@@ -103,6 +99,11 @@ struct AccelerationTestView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Acceleration target")
         .animation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion), value: model.accelerationPreset)
+    }
+
+    /// 0-100 km/h is meaningless in mph; imperial users get 0-60 and 0-100 mph.
+    private var presetValues: [Int] {
+        usesMiles ? [97, 161] : [50, 100, 200]
     }
 
     private func presetTargetButton(_ preset: Int) -> some View {
@@ -303,6 +304,14 @@ struct AccelerationTestView: View {
                 .foregroundStyle(model.isNewAccelerationBest ? SpeedometerStyle.mint : SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .fixedSize(horizontal: false, vertical: true)
+
+            if let last = model.accelerationResult,
+               let best = model.bestAccelerationTime,
+               !model.isNewAccelerationBest {
+                Text(String(format: "%+.2f s vs best", last - best))
+                    .modifier(AdaptiveFont(size: 12, weight: .medium).monospacedDigit())
+                    .foregroundStyle(last > best ? SpeedometerStyle.warning : SpeedometerStyle.mint)
+            }
         }
     }
 
