@@ -253,8 +253,9 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openDriveMode() {
-        let entry = app.buttons["drive.drive-mode"].firstMatch
-        if entry.waitForExistence(timeout: 6) {
+        // Visible while idle; behind More while a drive is running.
+        let entry = menuItem("drive.drive-mode")
+        if entry.exists {
             entry.tap()
         }
         sleep(3)

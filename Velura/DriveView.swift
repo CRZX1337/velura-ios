@@ -325,21 +325,41 @@ struct DriveView: View {
                 primaryButton
 
                 if isAccessibilitySize {
-                    // Two capsules side by side truncate "Drive Mode" at AX sizes.
-                    VStack(spacing: 10) {
-                        driveModeButton
-                        moreMenu
-                    }
+                    // Two capsules side by side truncate their labels at AX sizes.
+                    VStack(spacing: 10) { secondaryRow }
                 } else {
-                    HStack(spacing: 10) {
-                        driveModeButton
-                        moreMenu
-                    }
+                    HStack(spacing: 10) { secondaryRow }
                 }
             }
         }
         .animation(motion, value: model.isSessionActive)
         .animation(motion, value: model.hasUnfinishedSession)
+    }
+
+    /// Idle: the 0-100 test is one tap away, not buried in a menu. While a drive
+    /// is running, Finish takes that slot and Drive Mode moves into More.
+    @ViewBuilder
+    private var secondaryRow: some View {
+        if model.isSessionActive || model.hasUnfinishedSession {
+            secondaryButton(
+                title: model.isFinishingSession ? "Saving…" : "Finish",
+                symbol: "flag.checkered",
+                id: "finish",
+                action: { showingFinishConfirmation = true }
+            )
+            .disabled(model.isFinishingSession)
+
+            moreMenu
+        } else {
+            driveModeButton
+
+            secondaryButton(
+                title: "0–100",
+                symbol: "stopwatch",
+                id: "test",
+                action: onOpenTest
+            )
+        }
     }
 
     private var driveModeButton: some View {
@@ -353,6 +373,11 @@ struct DriveView: View {
 
     private var moreMenu: some View {
         Menu {
+            Button(action: onOpenDriveMode) {
+                Label("Drive Mode", systemImage: "steeringwheel")
+            }
+            .accessibilityIdentifier("drive.drive-mode")
+
             if model.isSessionActive || model.hasUnfinishedSession {
                 Button {
                     onOpenActiveRoute()
@@ -360,21 +385,6 @@ struct DriveView: View {
                     Label("Live route", systemImage: "map")
                 }
                 .accessibilityIdentifier("drive.live-route")
-
-                Button(role: .destructive) {
-                    showingFinishConfirmation = true
-                } label: {
-                    Label(model.isFinishingSession ? "Saving…" : "Finish drive", systemImage: "flag.checkered")
-                }
-                .disabled(model.isFinishingSession)
-                .accessibilityIdentifier("drive.finish")
-            } else {
-                Button {
-                    onOpenTest()
-                } label: {
-                    Label("0–100 test", systemImage: "stopwatch")
-                }
-                .accessibilityIdentifier("drive.test")
             }
 
             if model.hasUnfinishedSession {
