@@ -568,10 +568,16 @@ struct VeluraTests {
         #expect(weekSummary.totalDuration == 5_400)
         #expect(weekSummary.movingDuration == 4_500)
         #expect(weekSummary.hasMovingDurationData)
-        #expect(abs(weekSummary.averageSpeedKmh - 60) < 0.01)
+        // Average divides by moving time when every drive reports it:
+        // 90 km / 1.25 h = 72 km/h, not 90 km / 1.5 h = 60.
+        #expect(abs(weekSummary.averageSpeedKmh - 72) < 0.01)
         #expect(weekSummary.topSpeedKmh == 130)
         #expect(weekSummary.elevationGainMeters == 20)
         #expect(weekSummary.elevationLossMeters == 10)
+
+        // Without moving data the summary falls back to total duration.
+        let oldSummary = DrivingInsightsCalculator.summarize(drives: [oldDrive])
+        #expect(abs(oldSummary.averageSpeedKmh - 45) < 0.01)
 
         let weekBuckets = DrivingInsightsCalculator.buckets(for: .week, drives: weekFiltered, now: now, calendar: calendar)
         #expect(weekBuckets.count == 7)
@@ -799,5 +805,30 @@ private final class GPXXMLValidator: NSObject, XMLParserDelegate {
         } else if elementName == "trkpt" {
             trackPointCount += 1
         }
+    }
+}
+
+@Suite("Appearance migration")
+struct AppearanceMigrationTests {
+    /// Retired values must keep loading: an install that picked "Twin ring"
+    /// before the redesign should land on Ring, not reset to the default.
+    @Test func retiredDialStylesMapOntoTheCuratedOnes() {
+        #expect(SpeedometerDialStyle(rawValue: "sport") == .classic)
+        #expect(SpeedometerDialStyle(rawValue: "fullCircle") == .classic)
+        #expect(SpeedometerDialStyle(rawValue: "twinRing") == .minimal)
+        #expect(SpeedometerDialStyle(rawValue: "segmentedRing") == .minimal)
+        #expect(SpeedometerDialStyle(rawValue: "segmentedLED") == .digitalHUD)
+        #expect(SpeedometerDialStyle(rawValue: "verticalBar") == .digitalHUD)
+        #expect(SpeedometerDialStyle(rawValue: "classic") == .classic)
+        #expect(SpeedometerDialStyle(rawValue: "not-a-dial") == nil)
+    }
+
+    @Test func retiredThemesAndModesFallBackToTheBrandPalette() {
+        #expect(AppearanceTheme(rawValue: "ocean") == .midnight)
+        #expect(AppearanceTheme(rawValue: "custom") == .midnight)
+        #expect(AppearanceTheme(rawValue: "daylight") == .midnight)
+        // The palette appearance mode is gone; the app maps it to System.
+        #expect(AppAppearanceMode(rawValue: "palette") == nil)
+        #expect(AppAppearanceMode(rawValue: "system") == .system)
     }
 }

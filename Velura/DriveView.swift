@@ -5,6 +5,10 @@ import SwiftUI
 // Layer rule: the gauge and the metrics are content (opaque). Only the floating
 // controls are glass, and they live in a single GlassEffectContainer so they
 // sample once and morph as one body.
+//
+// Layout rule: the instrument never scrolls. Portrait stacks header → gauge →
+// metrics → controls; landscape puts the gauge beside the readouts, which is
+// also what keeps the floating tab bar off the metric card.
 
 struct DriveView: View {
     @ObservedObject var model: SpeedometerModel
@@ -37,9 +41,9 @@ struct DriveView: View {
 
     private var gaugeStyle: VeluraGaugeStyle {
         switch appearance.dialStyle {
-        case .minimal, .twinRing, .segmentedRing:
+        case .minimal:
             .ring
-        case .digitalHUD, .verticalBar:
+        case .digitalHUD:
             .digital
         default:
             .arc
@@ -50,10 +54,14 @@ struct DriveView: View {
         reduceMotion ? VeluraMotion.reduced : VeluraMotion.morph
     }
 
+    private var isAccessibilitySize: Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+
     var body: some View {
         GeometryReader { geometry in
-            let compact = geometry.size.height < 720
-            let gaugeHeight = min(max(geometry.size.height * (compact ? 0.34 : 0.38), 220), 330)
+            let isLandscape = geometry.size.width > geometry.size.height
+            let inset = geometry.size.width < 380 ? CGFloat(16) : VeluraTheme.Spacing.gutter
 
             ZStack {
                 VeluraAmbientBackdrop(
@@ -62,28 +70,10 @@ struct DriveView: View {
                     isActive: model.isSessionActive
                 )
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: compact ? 14 : 18) {
-                        statusRow
-                        VeluraGauge(
-                            speed: displayedSpeed,
-                            maximum: rangeMaximum,
-                            unit: unit,
-                            style: gaugeStyle,
-                            isOverspeed: model.isOverspeedWarningActive
-                        )
-                        .frame(height: gaugeHeight)
-                        .padding(.vertical, 2)
-
-                        metrics
-                        controls
-                        safetyNote
-                    }
-                    .padding(.horizontal, geometry.size.width < 380 ? 16 : 20)
-                    .padding(.top, 6)
-                    .padding(.bottom, 28)
-                    .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
+                if isLandscape {
+                    landscapeContent(inset: inset)
+                } else {
+                    portraitContent(inset: inset)
                 }
             }
         }
@@ -99,6 +89,60 @@ struct DriveView: View {
         }
     }
 
+    // MARK: - Composition
+
+    private func portraitContent(inset: CGFloat) -> some View {
+        VStack(spacing: VeluraTheme.Spacing.tight + 4) {
+            statusRow
+
+            instrument
+                .frame(maxHeight: .infinity)
+                .layoutPriority(1)
+
+            metricTimeline(axis: isAccessibilitySize ? .vertical : .horizontal)
+
+            controls
+
+            if !isAccessibilitySize {
+                safetyNote
+            }
+        }
+        .padding(.horizontal, inset)
+        .padding(.top, VeluraTheme.Spacing.hairline)
+        .padding(.bottom, VeluraTheme.Spacing.tight + 4)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func landscapeContent(inset: CGFloat) -> some View {
+        HStack(spacing: VeluraTheme.Spacing.section) {
+            instrument
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            VStack(spacing: VeluraTheme.Spacing.tight + 2) {
+                statusRow
+                metricTimeline(axis: .vertical)
+                controls
+            }
+            .frame(maxWidth: 360)
+        }
+        .padding(.horizontal, inset + 4)
+        .padding(.vertical, VeluraTheme.Spacing.tight)
+        .frame(maxWidth: 980)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var instrument: some View {
+        VeluraGauge(
+            speed: displayedSpeed,
+            maximum: rangeMaximum,
+            unit: unit,
+            style: gaugeStyle,
+            isOverspeed: model.isOverspeedWarningActive
+        )
+        .padding(.vertical, 2)
+    }
+
     // MARK: - Status
 
     private var statusRow: some View {
@@ -108,7 +152,7 @@ struct DriveView: View {
             if model.hasUnfinishedSession {
                 Button(action: onResetRequested) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 13, weight: .semibold))
+                        .modifier(AdaptiveFont(size: 13, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
@@ -116,6 +160,7 @@ struct DriveView: View {
                 }
                 .buttonStyle(VeluraGlassPressButtonStyle())
                 .accessibilityLabel("Reset drive statistics")
+                .accessibilityIdentifier("drive.reset")
                 .transition(
                     VeluraMotion.transition(.scale(scale: 0.85).combined(with: .opacity), reduceMotion: reduceMotion)
                 )
@@ -132,7 +177,7 @@ struct DriveView: View {
                 .frame(width: 7, height: 7)
 
             Text(gpsLabel)
-                .font(.system(size: 12, weight: .medium))
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(SpeedometerStyle.foreground.opacity(0.92))
                 .lineLimit(1)
@@ -142,7 +187,7 @@ struct DriveView: View {
                     .fill(SpeedometerStyle.foreground.opacity(0.16))
                     .frame(width: 1, height: 12)
                 Text("REC")
-                    .font(.system(size: 10, weight: .bold))
+                    .modifier(AdaptiveFont(size: 11, weight: .bold))
                     .tracking(0.8)
                     .foregroundStyle(SpeedometerStyle.warning)
             }
@@ -173,57 +218,102 @@ struct DriveView: View {
 
     // MARK: - Metrics
 
-    private var metrics: some View {
+    private func metricTimeline(axis: Axis) -> some View {
         TimelineView(.animation(minimumInterval: 1, paused: !model.isSessionActive)) { context in
-            HStack(spacing: 0) {
-                metric("Distance", value: String(format: "%.1f", displayedDistance), unit: distanceUnit)
-                metricDivider
-                metric("Top speed", value: "\(Int(displayedTopSpeed.rounded()))", unit: unit)
-                metricDivider
-                metric("Duration", value: durationText(model.elapsedTime(at: context.date)), unit: nil)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 15)
-            .veluraContentCard(cornerRadius: 22)
+            metricStrip(axis: axis, now: context.date)
         }
     }
 
-    private var metricDivider: some View {
-        Rectangle()
-            .fill(SpeedometerStyle.foreground.opacity(0.18))
-            .frame(width: 1, height: 30)
-            .padding(.horizontal, 6)
+    @ViewBuilder
+    private func metricStrip(axis: Axis, now: Date) -> some View {
+        let values = metrics(at: now)
+
+        if axis == .vertical {
+            VStack(spacing: 10) {
+                ForEach(values) { metric in
+                    metricRow(metric, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
+        } else {
+            HStack(spacing: 0) {
+                ForEach(Array(values.enumerated()), id: \.element.id) { index, value in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(SpeedometerStyle.foreground.opacity(0.18))
+                            .frame(width: 1, height: 30)
+                            .padding(.horizontal, 6)
+                    }
+                    metricRow(value, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 15)
+            .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
+        }
     }
 
-    private func metric(_ title: String, value: String, unit: String?) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.system(size: 12, weight: .medium))
+    private struct MetricValue: Identifiable {
+        let id: String
+        let title: String
+        let value: String
+        let unit: String?
+    }
+
+    private func metrics(at date: Date) -> [MetricValue] {
+        [
+            MetricValue(
+                id: "distance",
+                title: "Distance",
+                value: String(format: "%.1f", displayedDistance),
+                unit: distanceUnit
+            ),
+            MetricValue(
+                id: "top",
+                title: "Top speed",
+                value: "\(Int(displayedTopSpeed.rounded()))",
+                unit: unit
+            ),
+            MetricValue(
+                id: "duration",
+                title: "Duration",
+                value: durationText(model.elapsedTime(at: date)),
+                unit: nil
+            )
+        ]
+    }
+
+    private func metricRow(_ metric: MetricValue, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 5) {
+            Text(metric.title)
+                .modifier(AdaptiveFont(size: 12, weight: .medium))
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
 
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value)
-                    .font(.system(size: 22, weight: .semibold).monospacedDigit())
+                Text(metric.value)
+                    .modifier(AdaptiveFont(size: 22, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SpeedometerStyle.foreground)
                     .contentTransition(.numericText())
                     .animation(
                         VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion),
-                        value: value
+                        value: metric.value
                     )
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
 
-                if let unit {
+                if let unit = metric.unit {
                     Text(unit)
-                        .font(.system(size: 11, weight: .medium))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                         .foregroundStyle(SpeedometerStyle.secondary)
                         .lineLimit(1)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 8)
+        .frame(maxWidth: .infinity, alignment: alignment == .leading ? .leading : .center)
+        .padding(.leading, alignment == .leading ? 8 : 0)
         .accessibilityElement(children: .combine)
     }
 
@@ -234,38 +324,16 @@ struct DriveView: View {
             VStack(spacing: 10) {
                 primaryButton
 
-                HStack(spacing: 10) {
-                    secondaryButton(
-                        title: "Drive Mode",
-                        symbol: "steeringwheel",
-                        id: "drive-mode",
-                        action: onOpenDriveMode
-                    )
-
-                    if model.isSessionActive || model.hasUnfinishedSession {
-                        secondaryButton(
-                            title: "Route",
-                            symbol: "map",
-                            id: "live-route",
-                            action: onOpenActiveRoute
-                        )
-                        .transition(secondaryButtonTransition)
-                        secondaryButton(
-                            title: model.isFinishingSession ? "Saving…" : "Finish",
-                            symbol: "flag.checkered",
-                            id: "finish",
-                            action: { showingFinishConfirmation = true }
-                        )
-                        .disabled(model.isFinishingSession)
-                        .transition(secondaryButtonTransition)
-                    } else {
-                        secondaryButton(
-                            title: "0–100",
-                            symbol: "stopwatch",
-                            id: "test",
-                            action: onOpenTest
-                        )
-                        .transition(secondaryButtonTransition)
+                if isAccessibilitySize {
+                    // Two capsules side by side truncate "Drive Mode" at AX sizes.
+                    VStack(spacing: 10) {
+                        driveModeButton
+                        moreMenu
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        driveModeButton
+                        moreMenu
                     }
                 }
             }
@@ -274,11 +342,64 @@ struct DriveView: View {
         .animation(motion, value: model.hasUnfinishedSession)
     }
 
-    private var secondaryButtonTransition: AnyTransition {
-        VeluraMotion.transition(
-            .opacity.combined(with: .scale(scale: 0.94)),
-            reduceMotion: reduceMotion
+    private var driveModeButton: some View {
+        secondaryButton(
+            title: "Drive Mode",
+            symbol: "steeringwheel",
+            id: "drive-mode",
+            action: onOpenDriveMode
         )
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if model.isSessionActive || model.hasUnfinishedSession {
+                Button {
+                    onOpenActiveRoute()
+                } label: {
+                    Label("Live route", systemImage: "map")
+                }
+                .accessibilityIdentifier("drive.live-route")
+
+                Button(role: .destructive) {
+                    showingFinishConfirmation = true
+                } label: {
+                    Label(model.isFinishingSession ? "Saving…" : "Finish drive", systemImage: "flag.checkered")
+                }
+                .disabled(model.isFinishingSession)
+                .accessibilityIdentifier("drive.finish")
+            } else {
+                Button {
+                    onOpenTest()
+                } label: {
+                    Label("0–100 test", systemImage: "stopwatch")
+                }
+                .accessibilityIdentifier("drive.test")
+            }
+
+            if model.hasUnfinishedSession {
+                Divider()
+                Button(role: .destructive, action: onResetRequested) {
+                    Label("Reset drive", systemImage: "arrow.counterclockwise")
+                }
+                .accessibilityIdentifier("drive.reset.menu")
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "ellipsis")
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
+                Text("More")
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(SpeedometerStyle.foreground)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 46)
+            .contentShape(Capsule())
+            .veluraGlassCapsule(tint: SpeedometerStyle.foreground.opacity(0.12), interactive: true)
+            .glassEffectID("more", in: controlsNamespace)
+        }
+        .buttonStyle(VeluraGlassPressButtonStyle())
+        .accessibilityIdentifier("drive.more")
     }
 
     private var primaryButton: some View {
@@ -293,12 +414,13 @@ struct DriveView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: primarySymbol)
-                    .font(.system(size: 17, weight: .bold))
+                    .modifier(AdaptiveFont(size: 17, weight: .bold))
                     .contentTransition(.symbolEffect(.replace))
 
                 Text(primaryTitle)
-                    .font(.system(size: 17, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 17, weight: .semibold))
                     .contentTransition(.opacity)
+                    .lineLimit(1)
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
@@ -307,6 +429,7 @@ struct DriveView: View {
         .buttonStyle(.glassProminent)
         .tint(SpeedometerStyle.deepAccent)
         .disabled(model.isDriveStorageLoading || model.isFinishingSession)
+        .accessibilityIdentifier("drive.primaryAction")
         .accessibilityHint(model.isSessionActive ? "Pauses GPS tracking and drive statistics" : "Starts or resumes GPS speed and trip tracking")
     }
 
@@ -319,11 +442,11 @@ struct DriveView: View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .semibold))
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .modifier(AdaptiveFont(size: 13, weight: .semibold))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(SpeedometerStyle.foreground)
             .frame(maxWidth: .infinity)
@@ -333,6 +456,7 @@ struct DriveView: View {
             .glassEffectID(id, in: controlsNamespace)
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
+        .accessibilityIdentifier("drive." + id)
     }
 
     private var primaryTitle: String {
@@ -350,10 +474,10 @@ struct DriveView: View {
 
     private var safetyNote: some View {
         Text("GPS speed is an estimate. Drive safely.")
-            .font(.system(size: 12, weight: .medium))
+            .modifier(AdaptiveFont(size: 12, weight: .medium))
             .foregroundStyle(SpeedometerStyle.secondary)
             .multilineTextAlignment(.center)
-            .padding(.top, 6)
+            .padding(.top, 2)
     }
 
     private func durationText(_ duration: TimeInterval) -> String {

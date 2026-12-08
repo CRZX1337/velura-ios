@@ -52,15 +52,15 @@ enum DriveModeMapCameraMode: Equatable {
 
 struct DriveModeView: View {
     @ObservedObject var model: SpeedometerModel
+    @ObservedObject var media: DriveMediaController
+    @ObservedObject var navigation: InAppNavigationController
     @ObservedObject private var appearance = AppAppearance.shared
-    @StateObject private var media = DriveMediaController()
-    @StateObject private var navigation = InAppNavigationController()
 
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
     @AppStorage("speedometer.selectedRange") private var selectedRange = 100
     @AppStorage("speedometer.customRange") private var customRange = 160
     @AppStorage("speedometer.driveMode.layout") private var layoutRawValue = DriveModeLayout.classic.rawValue
-    @AppStorage("speedometer.driveMode.showsMediaWidget") private var showsMediaWidget = false
+    @AppStorage("speedometer.driveMode.showsMediaWidget") private var showsMediaWidget = true
     @AppStorage("speedometer.driveMode.destination") private var savedDestination = ""
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -75,6 +75,7 @@ struct DriveModeView: View {
     @State private var cameraMode: DriveModeMapCameraMode = .followHeading
     @State private var isProgrammaticCameraUpdate = false
     @State private var showingEndConfirmation = false
+    @State private var showingExitConfirmation = false
     @State private var showingNavigationSheet = false
     @State private var showingSpotifySetupSheet = false
     @State private var spotifyClientIDDraft = ""
@@ -101,9 +102,9 @@ struct DriveModeView: View {
 
     private var gaugeStyle: VeluraGaugeStyle {
         switch appearance.dialStyle {
-        case .minimal, .twinRing, .segmentedRing:
+        case .minimal:
             .ring
-        case .digitalHUD, .verticalBar:
+        case .digitalHUD:
             .digital
         default:
             .arc
@@ -178,7 +179,7 @@ struct DriveModeView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    if showsMediaWidget {
+                    if showsMediaWidget && !(isLandscape && selectedLayout == .navigation) {
                         mediaWidgetBar
                             .transition(VeluraMotion.transition(.move(edge: .bottom).combined(with: .opacity), reduceMotion: reduceMotion))
                     }
@@ -188,7 +189,7 @@ struct DriveModeView: View {
                 }
                 .padding(.horizontal, horizontalInset)
                 .padding(.top, isLandscape ? 8 : 10)
-                .padding(.bottom, isLandscape ? 8 : 12)
+                .padding(.bottom, bottomInset(isLandscape: isLandscape))
                 .frame(maxWidth: isLandscape ? 920 : 560)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -216,6 +217,16 @@ struct DriveModeView: View {
         .onChange(of: model.routeCoordinates.count) { _, _ in
             navigation.updateGuidance(userCoordinate: model.currentCoordinate())
         }
+        .task(id: navigation.guidance != nil) {
+            // Guidance must keep advancing while the car is stopped, paused or
+            // recording is off. Keying this to route points froze the last
+            // instruction until the next point was appended.
+            guard navigation.guidance != nil else { return }
+            while !Task.isCancelled {
+                navigation.updateGuidance(userCoordinate: model.currentCoordinate())
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
         .onDisappear {
             media.stopMonitoring()
         }
@@ -226,6 +237,15 @@ struct DriveModeView: View {
             Button("Keep driving", role: .cancel) { }
         } message: {
             Text("The recorded drive summary and route will be saved to your history.")
+        }
+        .confirmationDialog("Leave Drive Mode?", isPresented: $showingExitConfirmation, titleVisibility: .visible) {
+            Button("Leave and stop navigation", role: .destructive) {
+                navigation.stopNavigation()
+                onClose()
+            }
+            Button("Stay", role: .cancel) { }
+        } message: {
+            Text("An in-app route is running. Leaving Drive Mode ends it.")
         }
         .sheet(isPresented: $showingNavigationSheet) {
             inAppNavigationSheet
@@ -241,10 +261,27 @@ struct DriveModeView: View {
 
     // MARK: - Top Bar
 
+    /// Closing the cover tears down the sheet's view-scoped controllers, so a
+    /// running route would be destroyed by a stray tap next to the layout pill.
+    private func requestClose() {
+        if navigation.guidance != nil {
+            showingExitConfirmation = true
+        } else {
+            onClose()
+        }
+    }
+
+    /// MapKit draws its logo and Legal link in the bottom-leading corner.
+    /// Reserve that band instead of covering it with the control stack.
+    private func bottomInset(isLandscape: Bool) -> CGFloat {
+        let base: CGFloat = isLandscape ? 8 : 12
+        return selectedLayout == .navigation ? base + 24 : base
+    }
+
     private func topBar(isLandscape: Bool) -> some View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                Button(action: onClose) {
+                Button(action: requestClose) {
                     Image(systemName: "xmark")
                         .modifier(AdaptiveFont(size: 16, weight: .semibold))
                         .foregroundStyle(SpeedometerStyle.foreground)
@@ -260,10 +297,11 @@ struct DriveModeView: View {
 
                 Spacer(minLength: 4)
 
-                if !isLandscape {
-                    gpsBadgeCompact
-                } else {
-                    driveStatePill
+                // The drive state is the primary status: it stays visible in
+                // both orientations. GPS accuracy folds into the same pill in
+                // portrait, where there is no room for a second capsule.
+                driveStatePill
+                if isLandscape {
                     gpsBadgeCompact
                 }
 
@@ -382,9 +420,19 @@ struct DriveModeView: View {
                 .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(0.8)
                 .foregroundStyle(SpeedometerStyle.foreground)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+
+            if model.isGPSReadingReliable {
+                Text(gpsShortLabel)
+                    .modifier(AdaptiveFont(size: 11, weight: .medium).monospacedDigit())
+                    .foregroundStyle(SpeedometerStyle.secondary)
+                    .lineLimit(1)
+            }
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
+        .fixedSize(horizontal: true, vertical: false)
         .veluraGlassCapsule()
         .glassEffectID("drive-mode-state", in: cockpitHeaderNamespace)
     }
@@ -423,7 +471,143 @@ struct DriveModeView: View {
         return model.isSessionActive ? "GPS…" : "GPS"
     }
 
+
+    // MARK: - Cockpit band + strip
+
+    private var hasCockpitRoute: Bool {
+        !model.routeCoordinates.isEmpty
+            || !navigation.routeCoordinates.isEmpty
+            || navigation.guidance != nil
+    }
+
+    private var cockpitRouteBand: some View {
+        // Drawing the recorded path costs nothing; a second live Map at 96 pt
+        // was enough to make the CI simulator unstable.
+        GeometryReader { geometry in
+            let points = bandCoordinates
+            let bounds = bandBounds(points)
+
+            ZStack {
+                SpeedometerStyle.foreground.opacity(0.04)
+
+                if points.count > 1 {
+                    Canvas { context, size in
+                        var path = Path()
+                        for (index, point) in points.enumerated() {
+                            let position = bandPosition(point, bounds: bounds, size: size)
+                            if index == 0 {
+                                path.move(to: position)
+                            } else {
+                                path.addLine(to: position)
+                            }
+                        }
+                        context.stroke(
+                            path,
+                            with: .color(SpeedometerStyle.accent),
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+                        )
+                    }
+                    .padding(10)
+                }
+
+                VStack {
+                    HStack {
+                        Label("Live route", systemImage: "location.north.line.fill")
+                            .modifier(AdaptiveFont(size: 11, weight: .semibold))
+                            .foregroundStyle(SpeedometerStyle.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .veluraContentCapsule()
+                        Spacer()
+                    }
+                    Spacer()
+                }
+                .padding(8)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous)
+                .stroke(VeluraTheme.Color.hairline, lineWidth: 0.5)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Live route preview")
+    }
+
+    private var bandCoordinates: [CLLocationCoordinate2D] {
+        let recorded = model.routeCoordinates.map {
+            CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
+        }
+        if recorded.count > 1 { return recorded }
+        return navigation.routeCoordinates
+    }
+
+    private func bandBounds(_ points: [CLLocationCoordinate2D]) -> (minLat: Double, maxLat: Double, minLon: Double, maxLon: Double) {
+        let lats = points.map(\.latitude)
+        let lons = points.map(\.longitude)
+        return (
+            lats.min() ?? 0,
+            lats.max() ?? 1,
+            lons.min() ?? 0,
+            lons.max() ?? 1
+        )
+    }
+
+    private func bandPosition(
+        _ point: CLLocationCoordinate2D,
+        bounds: (minLat: Double, maxLat: Double, minLon: Double, maxLon: Double),
+        size: CGSize
+    ) -> CGPoint {
+        let latSpan = max(bounds.maxLat - bounds.minLat, 0.0001)
+        let lonSpan = max(bounds.maxLon - bounds.minLon, 0.0001)
+        let x = (point.longitude - bounds.minLon) / lonSpan * size.width
+        let y = (bounds.maxLat - point.latitude) / latSpan * size.height
+        return CGPoint(x: x, y: y)
+    }
+
+    private func cockpitMetricStrip(
+        avgSpeed: Double,
+        topSpeed: Double,
+        distance: Double,
+        duration: TimeInterval
+    ) -> some View {
+        HStack(spacing: 0) {
+            cockpitStripMetric("AVG", value: "\(Int(avgSpeed.rounded())) \(speedUnit)")
+            cockpitStripDivider
+            cockpitStripMetric("MAX", value: "\(Int(topSpeed.rounded())) \(speedUnit)")
+            cockpitStripDivider
+            cockpitStripMetric("DIST", value: String(format: "%.1f %@", distance, distanceUnit))
+            cockpitStripDivider
+            cockpitStripMetric("TIME", value: cockpitDuration(duration))
+        }
+        .padding(.vertical, 12)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
+    }
+
+    private func cockpitStripMetric(_ title: String, value: String) -> some View {
+        VStack(spacing: 4) {
+            Text(title)
+                .modifier(AdaptiveFont(size: 11, weight: .semibold))
+                .foregroundStyle(SpeedometerStyle.secondary)
+                .lineLimit(1)
+            Text(value)
+                .modifier(AdaptiveFont(size: 16, weight: .semibold).monospacedDigit())
+                .foregroundStyle(SpeedometerStyle.foreground)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var cockpitStripDivider: some View {
+        Rectangle()
+            .fill(SpeedometerStyle.foreground.opacity(0.14))
+            .frame(width: 1, height: 26)
+    }
+
     // MARK: - 1. Classic Cockpit
+
 
     @ViewBuilder
     private func classicCockpit(size: CGSize, isLandscape: Bool, now: Date) -> some View {
@@ -457,31 +641,35 @@ struct DriveModeView: View {
                 .frame(maxWidth: .infinity)
             }
         } else {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    VeluraGauge(
-                        speed: displayedSpeed,
-                        maximum: rangeMaximum,
-                        unit: speedUnit,
-                        style: gaugeStyle,
-                        isOverspeed: model.isOverspeedWarningActive
-                    )
-                    .frame(height: min(max(size.height * 0.34, 220), 300))
-                    .scaleEffect(reduceMotion ? 1 : (hasAppeared ? 1 : 0.96))
-                    .opacity(hasAppeared ? 1 : 0)
+            VStack(spacing: 14) {
+                VeluraGauge(
+                    speed: displayedSpeed,
+                    maximum: rangeMaximum,
+                    unit: speedUnit,
+                    style: gaugeStyle,
+                    isOverspeed: model.isOverspeedWarningActive
+                )
+                .frame(height: min(max(size.height * 0.32, 200), 290))
+                .scaleEffect(reduceMotion ? 1 : (hasAppeared ? 1 : 0.96))
+                .opacity(hasAppeared ? 1 : 0)
 
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                        spacing: 10
-                    ) {
-                        cockpitMetricTile(title: "AVG SPEED", value: "\(Int(avgSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.accent)
-                        cockpitMetricTile(title: "MAX SPEED", value: "\(Int(displayedTopSpeed.rounded())) \(speedUnit)", accent: SpeedometerStyle.mint)
-                        cockpitMetricTile(title: "DISTANCE", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
-                        cockpitMetricTile(title: "DURATION", value: cockpitDuration(duration))
-                    }
+                // A thin live map replaces the four-tile wall: the driver gets
+                // positional context without paying for a full map screen.
+                if hasCockpitRoute {
+                    cockpitRouteBand
+                        .frame(height: 96)
+                        .transition(VeluraMotion.transition(.opacity.combined(with: .move(edge: .bottom)), reduceMotion: reduceMotion))
                 }
-                .padding(.vertical, 2)
+
+                cockpitMetricStrip(
+                    avgSpeed: avgSpeed,
+                    topSpeed: displayedTopSpeed,
+                    distance: displayedDistance,
+                    duration: duration
+                )
             }
+            .padding(.vertical, 2)
+            .animation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion), value: hasCockpitRoute)
         }
     }
 
@@ -569,7 +757,7 @@ struct DriveModeView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .veluraGlassCard(
-                    cornerRadius: 22,
+                    cornerRadius: VeluraTheme.Radius.card,
                     tint: model.isOverspeedWarningActive ? SpeedometerStyle.warning.opacity(0.18) : nil
                 )
 
@@ -611,30 +799,32 @@ struct DriveModeView: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 12) {
-                compactStripMetric(title: "DIST", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
-                Rectangle().fill(SpeedometerStyle.foreground.opacity(0.14)).frame(width: 1, height: 28)
-                compactStripMetric(title: "TIME", value: cockpitDuration(duration))
-                Rectangle().fill(SpeedometerStyle.foreground.opacity(0.14)).frame(width: 1, height: 28)
-                if let guidance = navigation.guidance, !guidance.hasArrived {
-                    compactStripMetric(
-                        title: "ETA",
-                        value: NavigationManeuverHelper.formattedETA(guidance.expectedTravelTime)
-                    )
-                } else {
-                    compactStripMetric(title: "MOVING", value: cockpitDuration(model.movingTime(at: now)))
+            if !isLandscape {
+                HStack(spacing: 12) {
+                    compactStripMetric(title: "DIST", value: String(format: "%.1f %@", displayedDistance, distanceUnit))
+                    Rectangle().fill(SpeedometerStyle.foreground.opacity(0.14)).frame(width: 1, height: 28)
+                    compactStripMetric(title: "TIME", value: cockpitDuration(duration))
+                    Rectangle().fill(SpeedometerStyle.foreground.opacity(0.14)).frame(width: 1, height: 28)
+                    if let guidance = navigation.guidance, !guidance.hasArrived {
+                        compactStripMetric(
+                            title: "ETA",
+                            value: NavigationManeuverHelper.formattedETA(guidance.expectedTravelTime)
+                        )
+                    } else {
+                        compactStripMetric(title: "MOVING", value: cockpitDuration(model.movingTime(at: now)))
+                    }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .veluraGlassCard(cornerRadius: 20)
         }
     }
 
     private func inAppGuidanceBanner(_ guidance: ActiveRouteGuidance) -> some View {
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: VeluraTheme.Radius.control, style: .continuous)
                     .fill(SpeedometerStyle.mint.opacity(0.2))
                 Image(systemName: guidance.nextManeuverSymbol)
                     .modifier(AdaptiveFont(size: 18, weight: .bold))
@@ -669,7 +859,7 @@ struct DriveModeView: View {
                 Image(systemName: "xmark")
                     .modifier(AdaptiveFont(size: 13, weight: .bold))
                     .foregroundStyle(SpeedometerStyle.secondary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
                     .background(SpeedometerStyle.foreground.opacity(0.08), in: Circle())
             }
             .buttonStyle(VeluraGlassPressButtonStyle())
@@ -677,7 +867,7 @@ struct DriveModeView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .veluraGlassCard(cornerRadius: 20, tint: SpeedometerStyle.mint.opacity(0.12))
+        .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card, tint: SpeedometerStyle.mint.opacity(0.12))
     }
 
     private func mapCameraButton(
@@ -761,7 +951,7 @@ struct DriveModeView: View {
                             .scaledToFill()
                     } else {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            RoundedRectangle(cornerRadius: VeluraTheme.Radius.control, style: .continuous)
                                 .fill(mediaSourceColor.opacity(0.18))
                             Image(systemName: media.source.symbol)
                                 .modifier(AdaptiveFont(size: 16, weight: .semibold))
@@ -770,7 +960,7 @@ struct DriveModeView: View {
                     }
                 }
                 .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.control, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
                     Circle()
                         .fill(mediaSourceColor)
@@ -887,7 +1077,7 @@ struct DriveModeView: View {
                         Image(systemName: "arrow.up.right.square")
                             .modifier(AdaptiveFont(size: 14, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.foreground)
-                            .frame(width: 36, height: 36)
+                            .frame(width: 44, height: 44)
                             .background(SpeedometerStyle.foreground.opacity(0.08), in: Circle())
                     }
                     .buttonStyle(VeluraGlassPressButtonStyle())
@@ -908,7 +1098,7 @@ struct DriveModeView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .veluraContentCard(cornerRadius: 20)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private var mediaSourceColor: Color {
@@ -1007,7 +1197,7 @@ struct DriveModeView: View {
                 }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 48)
-                .veluraGlassCard(cornerRadius: 16)
+                .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card)
 
                 if let error = navigation.errorMessage {
                     Text(error)
@@ -1045,7 +1235,7 @@ struct DriveModeView: View {
                                     }
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 11)
-                                    .veluraContentCard(cornerRadius: 16)
+                                    .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
                                 }
                                 .buttonStyle(VeluraGlassPressButtonStyle())
                             }
@@ -1096,7 +1286,7 @@ struct DriveModeView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("SPOTIFY CLIENT ID")
-                        .modifier(AdaptiveFont(size: 10, weight: .bold))
+                        .modifier(AdaptiveFont(size: 11, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(SpeedometerStyle.secondary)
                     TextField("Paste Client ID from Spotify Developer Dashboard", text: $spotifyClientIDDraft)
@@ -1105,12 +1295,12 @@ struct DriveModeView: View {
                         .autocorrectionDisabled()
                         .padding(.horizontal, 12)
                         .frame(minHeight: 46)
-                        .veluraContentCard(cornerRadius: 14)
+                        .veluraContentCard(cornerRadius: VeluraTheme.Radius.thumbnail)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("REDIRECT URI")
-                        .modifier(AdaptiveFont(size: 10, weight: .bold))
+                        .modifier(AdaptiveFont(size: 11, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(SpeedometerStyle.secondary)
                     Text(DriveMediaController.spotifyRedirectURI)
@@ -1237,7 +1427,7 @@ struct DriveModeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .veluraContentCard(cornerRadius: 20)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .accessibilityElement(children: .combine)
     }
 
@@ -1250,7 +1440,7 @@ struct DriveModeView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(title)
-                .modifier(AdaptiveFont(size: 9, weight: .bold))
+                .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(0.7)
                 .foregroundStyle(SpeedometerStyle.secondary)
         }

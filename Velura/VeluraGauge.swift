@@ -32,7 +32,8 @@ struct VeluraGauge: View {
     let isOverspeed: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The readout is the one element that must grow with the system size.
+    @ScaledMetric(relativeTo: .largeTitle) private var numberScale: CGFloat = 1
     @State private var appeared = false
 
     private var progress: Double {
@@ -132,7 +133,7 @@ struct VeluraGauge: View {
                 label(value: value, center: center, radius: radius, lineWidth: lineWidth)
             }
 
-            readout(size: size, numberSize: min(size.width * 0.32, 126 * dynamicTypeSize.veluraScaleFactor))
+            readout(size: size, numberSize: min(size.width * 0.32, 126 * numberScale))
                 .position(x: center.x, y: center.y + radius * 0.02)
         }
     }
@@ -233,7 +234,7 @@ struct VeluraGauge: View {
                 .opacity(progress > 0 ? 1 : 0)
                 .animation(gaugeAnimation, value: progress)
 
-            readout(size: size, numberSize: min(size.width * 0.3, 120 * dynamicTypeSize.veluraScaleFactor))
+            readout(size: size, numberSize: min(size.width * 0.3, 120 * numberScale))
                 .position(center)
         }
     }
@@ -242,7 +243,7 @@ struct VeluraGauge: View {
 
     private func digitalGauge(size: CGSize) -> some View {
         VStack(spacing: 10) {
-            readout(size: size, numberSize: min(size.width * 0.4, 148 * dynamicTypeSize.veluraScaleFactor))
+            readout(size: size, numberSize: min(size.width * 0.4, 148 * numberScale))
 
             GeometryReader { bar in
                 ZStack(alignment: .leading) {

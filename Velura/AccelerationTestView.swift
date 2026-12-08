@@ -83,18 +83,14 @@ struct AccelerationTestView: View {
         Group {
             if isStacked {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
-                    presetTargetButton(20)
-                    presetTargetButton(50)
-                    presetTargetButton(100)
+                    ForEach(presetValues, id: \.self) { presetTargetButton($0) }
                     customTargetButton
                 }
                 .padding(5)
-                .veluraContentCard(cornerRadius: 20)
+                .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
             } else {
                 HStack(spacing: 4) {
-                    presetTargetButton(20)
-                    presetTargetButton(50)
-                    presetTargetButton(100)
+                    ForEach(presetValues, id: \.self) { presetTargetButton($0) }
                     customTargetButton
                 }
                 .padding(5)
@@ -103,6 +99,11 @@ struct AccelerationTestView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Acceleration target")
         .animation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion), value: model.accelerationPreset)
+    }
+
+    /// 0-100 km/h is meaningless in mph; imperial users get 0-60 and 0-100 mph.
+    private var presetValues: [Int] {
+        usesMiles ? [97, 161] : [50, 100, 200]
     }
 
     private func presetTargetButton(_ preset: Int) -> some View {
@@ -161,7 +162,7 @@ struct AccelerationTestView: View {
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("CUSTOM TARGET")
-                            .modifier(AdaptiveFont(size: 10, weight: .bold))
+                            .modifier(AdaptiveFont(size: 11, weight: .bold))
                             .tracking(1.1)
                             .foregroundStyle(SpeedometerStyle.secondary)
                         customTargetValue
@@ -169,7 +170,7 @@ struct AccelerationTestView: View {
                 } else {
                     HStack {
                         Text("CUSTOM TARGET")
-                            .modifier(AdaptiveFont(size: 10, weight: .bold))
+                            .modifier(AdaptiveFont(size: 11, weight: .bold))
                             .tracking(1.1)
                             .foregroundStyle(SpeedometerStyle.secondary)
                         Spacer()
@@ -191,12 +192,12 @@ struct AccelerationTestView: View {
                 Spacer()
                 Text("\(Int((240 * unitConversion).rounded())) \(speedUnit)")
             }
-            .modifier(AdaptiveFont(size: 9, weight: .medium))
+            .modifier(AdaptiveFont(size: 11, weight: .medium))
             .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 12)
-        .veluraContentCard(cornerRadius: 19)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .transition(VeluraMotion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
     }
 
@@ -260,7 +261,7 @@ struct AccelerationTestView: View {
         .padding(.vertical, 24)
         .frame(maxWidth: .infinity, minHeight: 226)
         .veluraContentCard(
-            cornerRadius: 26,
+            cornerRadius: VeluraTheme.Radius.sheet,
             tint: model.accelerationState == .completed && model.isNewAccelerationBest ? SpeedometerStyle.mint.opacity(0.14) : nil
         )
         .accessibilityElement(children: .contain)
@@ -286,7 +287,7 @@ struct AccelerationTestView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, minHeight: 93, alignment: .leading)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .accessibilityElement(children: .combine)
         .animation(VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion), value: model.isNewAccelerationBest)
         .animation(VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion), value: model.bestAccelerationTime)
@@ -303,12 +304,20 @@ struct AccelerationTestView: View {
                 .foregroundStyle(model.isNewAccelerationBest ? SpeedometerStyle.mint : SpeedometerStyle.foreground)
                 .contentTransition(.numericText())
                 .fixedSize(horizontal: false, vertical: true)
+
+            if let last = model.accelerationResult,
+               let best = model.bestAccelerationTime,
+               !model.isNewAccelerationBest {
+                Text(String(format: "%+.2f s vs best", last - best))
+                    .modifier(AdaptiveFont(size: 12, weight: .medium).monospacedDigit())
+                    .foregroundStyle(last > best ? SpeedometerStyle.warning : SpeedometerStyle.mint)
+            }
         }
     }
 
     private var newBestBadge: some View {
         Label("NEW BEST", systemImage: "sparkle")
-            .modifier(AdaptiveFont(size: 9, weight: .bold))
+            .modifier(AdaptiveFont(size: 11, weight: .bold))
             .tracking(0.6)
             .foregroundStyle(SpeedometerStyle.mint)
             .padding(.horizontal, 10)
@@ -364,7 +373,7 @@ struct AccelerationTestView: View {
                     .modifier(AdaptiveFont(size: 13, weight: .semibold))
                     .foregroundStyle(SpeedometerStyle.accent)
                 Text("RECENT RUNS")
-                    .modifier(AdaptiveFont(size: 10, weight: .bold))
+                    .modifier(AdaptiveFont(size: 11, weight: .bold))
                     .tracking(1.2)
                     .foregroundStyle(SpeedometerStyle.secondary)
                 Spacer()
@@ -422,7 +431,7 @@ struct AccelerationTestView: View {
             }
         }
         .padding(16)
-        .veluraContentCard(cornerRadius: 21)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private func attemptDetails(_ attempt: AccelerationAttempt) -> some View {
@@ -432,7 +441,7 @@ struct AccelerationTestView: View {
                 .foregroundStyle(SpeedometerStyle.foreground.opacity(0.84))
                 .fixedSize(horizontal: false, vertical: true)
             Text(accelerationTimeText(attempt.duration))
-                .modifier(AdaptiveFont(size: 10, weight: .medium).monospacedDigit())
+                .modifier(AdaptiveFont(size: 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(SpeedometerStyle.secondary)
         }
     }

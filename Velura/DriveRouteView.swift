@@ -182,7 +182,8 @@ struct DriveRouteView: View {
                 }
                 .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 14 : 22)
                 .padding(.top, 10)
-                .padding(.bottom, 12)
+                // Keep MapKit's logo and Legal link clear of the summary card.
+                .padding(.bottom, 34)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
                 .zIndex(1)
@@ -273,7 +274,7 @@ struct DriveRouteView: View {
                             .fill(band.color)
                             .frame(width: 8, height: 8)
                         Text(band.rangeLabel(usesMiles: usesMiles))
-                            .modifier(AdaptiveFont(size: 10, weight: .semibold).monospacedDigit())
+                            .modifier(AdaptiveFont(size: 11, weight: .semibold).monospacedDigit())
                             .foregroundStyle(isSelected ? SpeedometerStyle.foreground : SpeedometerStyle.secondary)
                             .lineLimit(1)
                     }
@@ -320,7 +321,7 @@ struct DriveRouteView: View {
                     .frame(maxWidth: 270)
             }
             .padding(24)
-            .veluraGlassCard(cornerRadius: 24)
+            .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card)
         }
         .ignoresSafeArea()
     }
@@ -521,7 +522,7 @@ struct DriveRouteView: View {
                     .contentTransition(.numericText())
                     .fixedSize(horizontal: false, vertical: true)
                 Text("DISTANCE")
-                    .modifier(AdaptiveFont(size: 10, weight: .bold))
+                    .modifier(AdaptiveFont(size: 11, weight: .bold))
                     .tracking(1.3)
                     .foregroundStyle(SpeedometerStyle.secondary)
             }
@@ -580,7 +581,7 @@ struct DriveRouteView: View {
             }
         }
         .padding(18)
-        .veluraContentCard(cornerRadius: 25)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private func elevationProfileCard(_ elevation: ElevationSummary) -> some View {
@@ -592,7 +593,7 @@ struct DriveRouteView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label("ELEVATION", systemImage: "mountain.2.fill")
-                    .modifier(AdaptiveFont(size: 10, weight: .bold))
+                    .modifier(AdaptiveFont(size: 11, weight: .bold))
                     .tracking(1)
                     .foregroundStyle(SpeedometerStyle.secondary)
                 Spacer()
@@ -642,7 +643,7 @@ struct DriveRouteView: View {
             .frame(height: 52)
         }
         .padding(12)
-        .background(SpeedometerStyle.foreground.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(SpeedometerStyle.foreground.opacity(0.045), in: RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Elevation gain \(gainValue) \(elevationUnit), loss \(lossValue) \(elevationUnit)")
     }
@@ -681,14 +682,14 @@ struct DriveRouteView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SpeedometerStyle.warning.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(SpeedometerStyle.warning.opacity(0.08), in: RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous))
         .animation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion), value: showsRecordingGaps)
     }
 
     private func summaryMetric(title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .modifier(AdaptiveFont(size: 10, weight: .bold))
+                .modifier(AdaptiveFont(size: 11, weight: .bold))
                 .tracking(1.1)
                 .foregroundStyle(SpeedometerStyle.secondary)
             Text(value)

@@ -26,6 +26,7 @@ struct DriveHistoryView: View {
     @State private var filter: HistoryFilter = .all
     @State private var searchText = ""
     @State private var showingClearConfirmation = false
+    @State private var deletedDrive: DriveRecord?
     @State private var isSearchPresented = false
     @State private var showingInsights = false
     @Namespace private var filterSelectionNamespace
@@ -45,7 +46,7 @@ struct DriveHistoryView: View {
         case .all:
             return store.drives
         case .thisWeek:
-            guard let interval = Calendar.current.dateInterval(of: .weekOfYear, for: .now) else { return [] }
+            guard let interval = DrivingInsightsCalculator.calendarWithMondayStart().dateInterval(of: .weekOfYear, for: .now) else { return [] }
             return store.drives.filter { interval.contains($0.date) }
         case .thisMonth:
             return monthDrives
@@ -61,7 +62,9 @@ struct DriveHistoryView: View {
     }
 
     private var filteredDrives: [DriveRecord] {
-        let calendar = Calendar.current
+        // Same Monday-start week as Insights; Sunday-start made the two screens
+        // disagree about what "this week" means.
+        let calendar = DrivingInsightsCalculator.calendarWithMondayStart()
         let now = Date.now
         let dateFilteredDrives: [DriveRecord]
         switch filter {
@@ -193,7 +196,10 @@ struct DriveHistoryView: View {
                                             }
                                             .contextMenu {
                                                 Button(role: .destructive) {
-                                                    withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) { store.delete(drive.id) }
+                                                    withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) {
+                                                        deletedDrive = drive
+                                                        store.delete(drive.id)
+                                                    }
                                                 } label: {
                                                     Label("Delete drive", systemImage: "trash")
                                                 }
@@ -228,6 +234,7 @@ struct DriveHistoryView: View {
                     Image(systemName: "chart.bar.xaxis")
                 }
                 .accessibilityLabel("Driving insights")
+                .accessibilityIdentifier("history.insights")
             }
 
             ToolbarItem(placement: .topBarTrailing) {
@@ -236,6 +243,38 @@ struct DriveHistoryView: View {
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .preferredColorScheme(appearance.preferredColorScheme)
+        .overlay(alignment: .bottom) {
+            if let deleted = deletedDrive {
+                HStack(spacing: 12) {
+                    Text("Drive deleted")
+                        .modifier(AdaptiveFont(size: 15, weight: .medium))
+                        .foregroundStyle(SpeedometerStyle.foreground)
+                    Spacer(minLength: 8)
+                    Button("Undo") {
+                        withAnimation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion)) {
+                            store.add(deleted)
+                            deletedDrive = nil
+                        }
+                    }
+                    .modifier(AdaptiveFont(size: 15, weight: .semibold))
+                    .foregroundStyle(SpeedometerStyle.accent)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .veluraGlassCard(cornerRadius: VeluraTheme.Radius.card)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+                .transition(VeluraMotion.transition(.move(edge: .bottom).combined(with: .opacity), reduceMotion: reduceMotion))
+            }
+        }
+        .task(id: deletedDrive?.id) {
+            guard deletedDrive != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            withAnimation(VeluraMotion.animation(VeluraMotion.content, reduceMotion: reduceMotion)) {
+                deletedDrive = nil
+            }
+        }
         .sensoryFeedback(.selection, trigger: filter)
         .navigationDestination(isPresented: $showingInsights) {
             DrivingInsightsView()
@@ -313,7 +352,7 @@ struct DriveHistoryView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
         .padding(.horizontal, 16)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private var filterEmptyState: some View {
@@ -344,7 +383,7 @@ struct DriveHistoryView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
         .padding(.horizontal, 16)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private func monthSummary(compact: Bool) -> some View {
@@ -380,7 +419,7 @@ struct DriveHistoryView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 17)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(summaryTitle.capitalized) driving summary")
     }
@@ -488,7 +527,7 @@ struct DriveHistoryView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 42)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .padding(.top, 3)
     }
 }
@@ -550,8 +589,8 @@ private struct DriveHistoryRow: View {
             }
             .padding(.horizontal, 11)
             .padding(.vertical, compact ? 11 : 7)
-            .veluraContentCard(cornerRadius: 22)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
+            .contentShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.card, style: .continuous))
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
         .accessibilityLabel("Drive at \(drive.date.formatted(date: .omitted, time: .shortened)), \(String(format: "%.1f", displayedDistance)) \(usesMiles ? "miles" : "kilometres"), top speed \(Int(displayedTopSpeed.rounded())) \(usesMiles ? "miles per hour" : "kilometres per hour")")
@@ -562,9 +601,9 @@ private struct DriveHistoryRow: View {
         DriveRoutePreview(routeCoordinates: drive.routeCoordinates)
             .frame(width: 68, height: 56)
             .matchedTransitionSource(id: drive.id, in: transitionNamespace)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.thumbnail, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: VeluraTheme.Radius.thumbnail, style: .continuous)
                     .stroke(SpeedometerStyle.foreground.opacity(0.08), lineWidth: 1)
             }
     }
@@ -661,14 +700,14 @@ private struct DriveRoutePreview: View {
                     Image(systemName: "map")
                         .modifier(AdaptiveFont(size: 17, weight: .light))
                     Text("No route")
-                        .modifier(AdaptiveFont(size: 8, weight: .medium))
+                        .modifier(AdaptiveFont(size: 11, weight: .medium))
                 }
                 .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(SpeedometerStyle.background)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: VeluraTheme.Radius.thumbnail, style: .continuous))
         .accessibilityHidden(true)
     }
 
@@ -781,8 +820,24 @@ private struct DriveDetailView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 17)
-                    .veluraContentCard(cornerRadius: 22)
+                    .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
                     .veluraReveal(index: 0, appeared: hasAppeared, reduceMotion: reduceMotion)
+
+                    // The row promises more than three numbers: paused time and
+                    // the moving average are stored, so the detail shows them.
+                    if let moving = drive.movingDuration, moving > 0 {
+                        HStack(spacing: 0) {
+                            detailMetric(title: "MOVING", value: detailedDuration(moving))
+                            detailDivider
+                            detailMetric(title: "AVG", value: "\(Int(averageSpeed(for: drive).rounded())) \(speedUnit)")
+                            detailDivider
+                            detailMetric(title: "PAUSED", value: detailedDuration(max(0, drive.duration - moving)))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 17)
+                        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
+                        .veluraReveal(index: 1, appeared: hasAppeared, reduceMotion: reduceMotion)
+                    }
 
                     GlassEffectContainer(spacing: 12) {
                         VStack(spacing: 12) {
@@ -895,6 +950,12 @@ private struct DriveDetailView: View {
         }
     }
 
+    private func averageSpeed(for drive: DriveRecord) -> Double {
+        let seconds = drive.movingDuration ?? drive.duration
+        guard seconds > 0 else { return 0 }
+        return drive.distanceKm / (seconds / 3_600) * (usesMiles ? 0.621371 : 1)
+    }
+
     private var detailDivider: some View {
         Rectangle()
             .fill(SpeedometerStyle.foreground.opacity(0.12))
@@ -904,7 +965,7 @@ private struct DriveDetailView: View {
     private func detailMetric(title: String, value: String) -> some View {
         VStack(spacing: 7) {
             Text(title)
-                .modifier(AdaptiveFont(size: 10, weight: .semibold))
+                .modifier(AdaptiveFont(size: 11, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(SpeedometerStyle.secondary)
             Text(value)

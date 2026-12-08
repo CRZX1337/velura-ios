@@ -138,8 +138,11 @@ enum DrivingInsightsCalculator {
         let recordedMoving = drives.compactMap(\.movingDuration)
         let hasMoving = !recordedMoving.isEmpty
         let totalMoving = recordedMoving.reduce(0.0) { $0 + max(0, $1) }
-        let avgSpeed = totalDuration > 0 && totalDistance > 0
-            ? totalDistance / (totalDuration / 3_600)
+        // Paused time is not driving time; dividing by total duration made the
+        // average 20-40% too low on drives with stops.
+        let effectiveDuration = hasMoving && totalMoving > 0 ? totalMoving : totalDuration
+        let avgSpeed = effectiveDuration > 0 && totalDistance > 0
+            ? totalDistance / (effectiveDuration / 3_600)
             : 0
         let topSpeed = drives.map(\.topSpeedKmh).max()
         let avgDistance = drives.isEmpty ? 0 : totalDistance / Double(drives.count)
@@ -249,7 +252,11 @@ enum DrivingInsightsCalculator {
             }
 
         case .all:
-            let monthCount = 6
+            // Cover the real history instead of a fixed six-month window; older
+            // drives used to render as six empty bars.
+            let oldest = drives.map(\.date).min() ?? now
+            let monthsBetween = baseCalendar.dateComponents([.month], from: oldest, to: now).month ?? 0
+            let monthCount = min(max(monthsBetween + 1, 6), 36)
             let currentMonthStart = baseCalendar.dateInterval(of: .month, for: now)?.start ?? now
             return (0..<monthCount).compactMap { index in
                 let offset = -(monthCount - 1 - index)

@@ -128,10 +128,11 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     }
 
     var isSpotifyConnected: Bool {
-        !(UserDefaults.standard.string(forKey: Self.spotifyAccessTokenKey) ?? "").isEmpty
+        SpotifyCredentialStore.isConnected
     }
 
     override init() {
+        SpotifyCredentialStore.migrateLegacyTokensIfNeeded()
         let savedSource = UserDefaults.standard.string(forKey: Self.sourceStorageKey)
         self.source = DriveMediaSource(rawValue: savedSource ?? "") ?? .appleMusic
         let storedClientID = UserDefaults.standard.string(forKey: Self.spotifyClientIDKey)?
@@ -313,15 +314,14 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     }
 
     func disconnectSpotify() {
-        let defaults = UserDefaults.standard
-        defaults.removeObject(forKey: Self.spotifyAccessTokenKey)
-        defaults.removeObject(forKey: Self.spotifyRefreshTokenKey)
-        defaults.removeObject(forKey: Self.spotifyExpiryKey)
+        SpotifyCredentialStore.clear()
         cachedArtworkURL = nil
         cachedArtworkImage = nil
         nowPlaying = nil
         availability = .spotifySetupNeeded
         spotifyStatusMessage = nil
+        spotifyPollTask?.cancel()
+        spotifyPollTask = nil
     }
 
     func openSpotifyApp() {
@@ -364,16 +364,15 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     }
 
     private func refreshSpotifyTokenIfNeeded() async -> String? {
-        let defaults = UserDefaults.standard
-        let currentToken = defaults.string(forKey: Self.spotifyAccessTokenKey)
-        let expiry = defaults.double(forKey: Self.spotifyExpiryKey)
+        let currentToken = SpotifyCredentialStore.accessToken
+        let expiry = SpotifyCredentialStore.expiry
         if let currentToken, !currentToken.isEmpty, Date().timeIntervalSince1970 < expiry - 60 {
             return currentToken
         }
 
         let clientID = spotifyClientID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clientID.isEmpty,
-              let refreshToken = defaults.string(forKey: Self.spotifyRefreshTokenKey),
+              let refreshToken = SpotifyCredentialStore.refreshToken,
               !refreshToken.isEmpty,
               let url = URL(string: "https://accounts.spotify.com/api/token") else {
             return currentToken
@@ -404,13 +403,11 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     }
 
     private func storeSpotifyTokens(_ token: SpotifyTokenResponse) {
-        let defaults = UserDefaults.standard
-        defaults.set(token.access_token, forKey: Self.spotifyAccessTokenKey)
-        if let refresh = token.refresh_token, !refresh.isEmpty {
-            defaults.set(refresh, forKey: Self.spotifyRefreshTokenKey)
-        }
-        let expiry = Date().timeIntervalSince1970 + Double(token.expires_in)
-        defaults.set(expiry, forKey: Self.spotifyExpiryKey)
+        SpotifyCredentialStore.store(
+            accessToken: token.access_token,
+            refreshToken: token.refresh_token,
+            expiresIn: Double(token.expires_in)
+        )
     }
 
     private func startSpotifyPolling() {
@@ -418,6 +415,7 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
         spotifyPollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshSpotifyNowPlaying()
+                guard let self, self.isSpotifyConnected else { return }
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
             }
         }
@@ -448,7 +446,14 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
                 return
             }
             if http.statusCode == 401 {
-                disconnectSpotify()
+                // A silent logout mid-drive looked like a bug. Clear the tokens,
+                // but say why and stop polling until the user reconnects.
+                SpotifyCredentialStore.clear()
+                nowPlaying = nil
+                availability = .spotifySetupNeeded
+                spotifyStatusMessage = "Spotify session expired. Reconnect to continue."
+                spotifyPollTask?.cancel()
+                spotifyPollTask = nil
                 return
             }
             guard (200...299).contains(http.statusCode) else { return }

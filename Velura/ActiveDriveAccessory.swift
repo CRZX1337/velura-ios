@@ -69,7 +69,8 @@ struct ActiveDriveAccessory: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(SpeedometerStyle.foreground)
                         .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 34, height: 34)
+                        // 44 pt target; the glyph stays 13 pt.
+                        .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.glass)

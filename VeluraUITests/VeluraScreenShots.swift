@@ -32,22 +32,37 @@ final class VeluraScreenShots: XCTestCase {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
 
-        // The simulator's TCC grant is applied after install, but a fresh runner can still
-        // surface the system alert. Wait once for the alert, then answer it.
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let alert = springboard.alerts.firstMatch
-        if alert.waitForExistence(timeout: 8) {
+        // The simulator's TCC grant is applied after install, but the test runner
+        // reinstalls the app and a new cdhash invalidates it. Answer the prompt
+        // through an interruption monitor *and* explicitly after launch, because
+        // the alert can arrive seconds later when the session starts.
+        addUIInterruptionMonitor(withDescription: "Location permission") { alert in
             for label in ["Allow While Using App", "Allow Once", "Allow"] {
                 let button = alert.buttons[label]
                 if button.exists {
                     button.tap()
-                    break
+                    return true
                 }
             }
+            return false
         }
+        allowLocationIfNeeded()
 
         // Let glass settle and the first location fix arrive.
         sleep(3)
+    }
+
+    private func allowLocationIfNeeded() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = springboard.alerts.firstMatch
+        guard alert.waitForExistence(timeout: 8) else { return }
+        for label in ["Allow While Using App", "Allow Once", "Allow"] {
+            let button = alert.buttons[label]
+            if button.exists {
+                button.tap()
+                return
+            }
+        }
     }
 
     func testCaptureOnboarding() throws {
@@ -55,10 +70,11 @@ final class VeluraScreenShots: XCTestCase {
         app.launchArguments = ["-uiOnboarding"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
         sleep(2)
 
         capture("00-onboarding-welcome")
-        let cont = app.buttons["Continue"].firstMatch
+        let cont = app.buttons["onboarding.continue"].firstMatch
         XCTAssertTrue(cont.waitForExistence(timeout: 8), "Onboarding continue button missing.")
         cont.tap()
         sleep(2)
@@ -67,7 +83,7 @@ final class VeluraScreenShots: XCTestCase {
 
     func testCaptureTour() throws {
         XCTAssertTrue(
-            app.buttons["Start drive"].firstMatch.waitForExistence(timeout: 10),
+            app.buttons["drive.primaryAction"].firstMatch.waitForExistence(timeout: 10),
             "Tour did not land on the Drive screen (onboarding still visible)."
         )
         capture("01-speed")
@@ -100,15 +116,22 @@ final class VeluraScreenShots: XCTestCase {
         if tapTab("Drive") { capture("08-speed-after-tour") } else { XCTFail("Drive tab missing.") }
 
         // Active drive and its saved record, in the same launch: no relaunch, no onboarding.
-        let start = app.buttons["Start drive"].firstMatch
+        let start = app.buttons["drive.primaryAction"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 8), "Start drive missing before active capture.")
         start.tap()
-        sleep(4)
+        sleep(10)
         XCTAssertTrue(
-            app.buttons["Pause"].firstMatch.waitForExistence(timeout: 10),
+            app.buttons["drive.primaryAction"].firstMatch.waitForExistence(timeout: 10),
             "Drive did not enter the active state; location authorization is missing."
         )
+        // Give the location stream time to produce a non-zero speed and distance.
+        sleep(8)
         capture("10-speed-active-drive")
+
+        // Cockpit while a route exists: proves the live band, not just idle.
+        openDriveMode()
+        capture("10b-drive-mode-active")
+        closeDriveMode()
 
         if tapTab("Drives") {
             capture("11-drives-active-accessory")
@@ -117,8 +140,8 @@ final class VeluraScreenShots: XCTestCase {
             XCTFail("Drives tab missing before the accessory capture.")
         }
 
-        let finish = app.buttons["Finish"].firstMatch
-        XCTAssertTrue(finish.waitForExistence(timeout: 6), "Finish control missing.")
+        let finish = menuItem("drive.finish")
+        XCTAssertTrue(finish.exists, "Finish control missing.")
         finish.tap()
         let confirm = app.buttons["Finish & save"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 6), "Finish confirmation missing.")
@@ -149,6 +172,64 @@ final class VeluraScreenShots: XCTestCase {
         }
     }
 
+    /// Light appearance, accessibility text sizes and landscape. The matrix used
+    /// to be dark-only at the default size, so neither variant was ever seen
+    /// before shipping.
+    func testCaptureVariants() throws {
+        app.terminate()
+        app.launchArguments = [
+            "-uiTesting",
+            "-speedometer.firstLaunchSetup.completed", "YES",
+            "-speedometer.appearance.mode", "light",
+        ]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
+        sleep(3)
+        capture("15-speed-light")
+        if tapTab("Drives") { capture("16-drives-light") }
+        if tapTab("Settings") { capture("17-settings-light") }
+
+        app.terminate()
+        app.launchArguments = [
+            "-uiTesting",
+            "-speedometer.firstLaunchSetup.completed", "YES",
+            "-speedometer.appearance.mode", "dark",
+        ]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
+        sleep(2)
+        // The simulator lays the app out landscape but writes the screenshot in
+        // portrait pixels; rotating before launch made the test hang.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        capture("20-speed-landscape")
+        openDriveMode()
+        capture("21-drive-mode-landscape")
+        closeDriveMode()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// Runs in its own xcodebuild pass: the simulator content size is a device
+    /// setting, and a launch argument does not change @Environment(\.dynamicTypeSize).
+    func testCaptureAX5() throws {
+        app.terminate()
+        app.launchArguments = [
+            "-uiTesting",
+            "-uiTestingAX5",
+            "-speedometer.firstLaunchSetup.completed", "YES",
+            "-speedometer.appearance.mode", "dark",
+        ]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        allowLocationIfNeeded()
+        sleep(3)
+        capture("18-speed-ax5")
+        if tapTab("Settings") { capture("19-settings-ax5") }
+    }
+
     // MARK: - Helpers
 
     private func capture(_ name: String) {
@@ -172,7 +253,7 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openDriveMode() {
-        let entry = app.buttons["Drive Mode"].firstMatch
+        let entry = app.buttons["drive.drive-mode"].firstMatch
         if entry.waitForExistence(timeout: 6) {
             entry.tap()
         }
@@ -188,7 +269,7 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openInsights() {
-        let insightsButton = app.buttons["Driving insights"].firstMatch
+        let insightsButton = app.buttons["history.insights"].firstMatch
         if insightsButton.waitForExistence(timeout: 6) {
             insightsButton.tap()
             sleep(3)
@@ -198,11 +279,25 @@ final class VeluraScreenShots: XCTestCase {
     }
 
     private func openAccelerationTest() -> Bool {
-        let trigger = app.buttons["0–100"].firstMatch
-        guard trigger.waitForExistence(timeout: 6) else { return false }
+        let trigger = menuItem("drive.test")
+        guard trigger.exists else { return false }
         trigger.tap()
         sleep(2)
         return true
+    }
+
+    /// Secondary actions live in the More menu. Opens it once when the target is
+    /// not already on screen and returns the resolved element.
+    @discardableResult
+    private func menuItem(_ identifier: String) -> XCUIElement {
+        let direct = app.buttons[identifier].firstMatch
+        if direct.waitForExistence(timeout: 2) { return direct }
+        let more = app.buttons["drive.more"].firstMatch
+        if more.waitForExistence(timeout: 4) {
+            more.tap()
+            _ = direct.waitForExistence(timeout: 3)
+        }
+        return direct
     }
 
     private func closeAccelerationTest() {

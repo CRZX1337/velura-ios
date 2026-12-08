@@ -189,7 +189,7 @@ struct VeluraContentSurfaceModifier<S: InsettableShape>: ViewModifier {
             Color(red: 0.99, green: 0.99, blue: 1.0).opacity(emphasized ? 1 : 0.82)
         case .system:
             Color(uiColor: .secondarySystemBackground)
-        case .palette, .dark:
+        case .dark:
             SpeedometerStyle.foreground.opacity(emphasized ? 0.14 : 0.085)
         }
     }
@@ -198,7 +198,7 @@ struct VeluraContentSurfaceModifier<S: InsettableShape>: ViewModifier {
 extension View {
     /// Floating control surface — glass.
     func veluraGlassCard(
-        cornerRadius: CGFloat = 24,
+        cornerRadius: CGFloat = VeluraTheme.Radius.card,
         tint: Color? = nil,
         interactive: Bool = false
     ) -> some View {
@@ -242,7 +242,7 @@ extension View {
     /// Content-layer card. Same silhouette as the glass cards, no sampling.
     /// `tint` marks state (overspeed, new personal best) without turning the card into chrome.
     func veluraContentCard(
-        cornerRadius: CGFloat = 22,
+        cornerRadius: CGFloat = VeluraTheme.Radius.card,
         emphasized: Bool = false,
         tint: Color? = nil
     ) -> some View {
@@ -309,7 +309,7 @@ struct VeluraGlassGroup<Content: View>: View {
 /// Screens with a real navigation bar should use it instead — the system already
 /// provides glass there.
 struct VeluraFloatingHeader<Content: View>: View {
-    var cornerRadius: CGFloat = 26
+    var cornerRadius: CGFloat = VeluraTheme.Radius.sheet
     @ViewBuilder var content: Content
 
     var body: some View {

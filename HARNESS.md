@@ -81,3 +81,10 @@ Triggered automatically on `harness/**` and `glass/**` branch pushes, and on dem
 - `.agents/skills/liquid-glass/` — material rules, availability, review checklist
 - `.agents/skills/liquid-glass-motion/` — morphing, transitions, profiling
 - `.agents/skills/apple-liquid-glass/` — audit script + migration notes
+
+> **Current matrix (December 2026).** The workflow runs two isolated jobs —
+> `core` (onboarding + guided tour, ~13 min) and `variants` (light appearance +
+> landscape, ~9 min) — each with its own runner and simulator. A single long
+> session used to die at 15:01 with no logs. 21 captures per run, all keyed to
+> accessibility identifiers (`drive.primaryAction`, `history.insights`, …), not
+> to English labels.

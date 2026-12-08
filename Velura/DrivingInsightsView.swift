@@ -10,6 +10,9 @@ struct DrivingInsightsView: View {
     @State private var selectedPeriod: InsightsPeriod = .week
     @State private var selectedBucketIndex: Int?
     @State private var hasAppeared = false
+    /// The summary walks every route point for elevation; recomputing it ten
+    /// times per body pass turned a period switch into a multi-second hang.
+    @State private var cachedSummary: (key: String, value: DrivingInsightsSummary)?
     @Namespace private var periodSelectionNamespace
 
     private var distanceUnit: String { usesMiles ? "mi" : "km" }
@@ -22,8 +25,15 @@ struct DrivingInsightsView: View {
         DrivingInsightsCalculator.drives(in: selectedPeriod, from: store.drives)
     }
 
+    private var summaryCacheKey: String {
+        "\(selectedPeriod.rawValue)-\(store.drives.count)-\(store.isLoading)"
+    }
+
     private var summary: DrivingInsightsSummary {
-        DrivingInsightsCalculator.summarize(drives: currentDrives)
+        if let cachedSummary, cachedSummary.key == summaryCacheKey {
+            return cachedSummary.value
+        }
+        return DrivingInsightsCalculator.summarize(drives: currentDrives)
     }
 
     private var previousDistanceKm: Double? {
@@ -157,6 +167,11 @@ struct DrivingInsightsView: View {
                 hasAppeared = true
             }
         }
+        .task(id: summaryCacheKey) {
+            let key = summaryCacheKey
+            let value = DrivingInsightsCalculator.summarize(drives: currentDrives)
+            cachedSummary = (key, value)
+        }
     }
 
     private var periodPicker: some View {
@@ -275,7 +290,7 @@ struct DrivingInsightsView: View {
                                 } label: {
                                     VStack(spacing: 0) {
                                         Spacer(minLength: 0)
-                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        RoundedRectangle(cornerRadius: VeluraTheme.Radius.control, style: .continuous)
                                             .fill(LinearGradient(
                                                 colors: (isSelected || bucket.isCurrent)
                                                     ? [SpeedometerStyle.accent, SpeedometerStyle.mint.opacity(0.86)]
@@ -351,7 +366,7 @@ struct DrivingInsightsView: View {
             .padding(.trailing, dynamicTypeSize.isAccessibilitySize ? 64 : 30)
         }
         .padding(16)
-        .veluraContentCard(cornerRadius: 22)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Distance chart for \(selectedPeriod.currentLabel)")
     }
@@ -373,7 +388,7 @@ struct DrivingInsightsView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(SpeedometerStyle.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(SpeedometerStyle.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: VeluraTheme.Radius.thumbnail, style: .continuous))
     }
 
     private var metricsGrid: some View {
@@ -454,7 +469,7 @@ struct DrivingInsightsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         .padding(.vertical, 14)
-        .veluraContentCard(cornerRadius: 22)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .accessibilityElement(children: .combine)
     }
 
@@ -528,7 +543,7 @@ struct DrivingInsightsView: View {
             .foregroundStyle(SpeedometerStyle.secondary)
         }
         .padding(16)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Latest elevation profile, gain \(gainText), loss \(lossText), range \(minText) to \(maxText)")
     }
@@ -549,7 +564,7 @@ struct DrivingInsightsView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 18)
         .padding(.vertical, 32)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 
     private var emptyState: some View {
@@ -574,7 +589,7 @@ struct DrivingInsightsView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 18)
         .padding(.vertical, 36)
-        .veluraContentCard(cornerRadius: 24)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
     }
 }
 

@@ -83,7 +83,8 @@ struct ActiveDriveView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 10)
+            // Keep MapKit's logo and Legal link clear of the summary card.
+            .padding(.bottom, 34)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
@@ -403,7 +404,7 @@ struct ActiveDriveView: View {
         .padding(.top, 11)
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity)
-        .veluraContentCard(cornerRadius: 28)
+        .veluraContentCard(cornerRadius: VeluraTheme.Radius.sheet)
         .animation(VeluraMotion.animation(VeluraMotion.stateChange, reduceMotion: reduceMotion), value: model.isSessionActive)
     }
 
@@ -423,7 +424,7 @@ struct ActiveDriveView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(title)
-                .modifier(AdaptiveFont(size: 10, weight: .medium))
+                .modifier(AdaptiveFont(size: 11, weight: .medium))
                 .tracking(0.65)
                 .foregroundStyle(SpeedometerStyle.secondary)
                 .lineLimit(1)
@@ -434,7 +435,7 @@ struct ActiveDriveView: View {
 
     private func routeMarker(color: Color, symbol: String) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: 10, weight: .bold))
+            .font(.system(size: 11, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: 24, height: 24)
             .background(color, in: Circle())
