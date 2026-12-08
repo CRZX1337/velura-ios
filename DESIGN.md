@@ -47,6 +47,11 @@ spacing or sizes.
 Contrast floor: 4.5:1 for text, 3:1 for icons and borders, against the darkest
 and the lightest surface, in Light and Dark.
 
+**Measured (WCAG, December 2026):** Dark — primary 19.34, secondary 9.13,
+accent 10.36, ink-on-accent 9.61, white-on-button 5.84, success 12.84,
+warning 6.31. Light — primary 16.63, secondary 6.53, accent 4.65,
+white-on-button 5.84, success 6.48, warning 6.55.
+
 ## 4. Typography
 
 - **SF Pro Display Semibold** for the instrument number and screen titles.

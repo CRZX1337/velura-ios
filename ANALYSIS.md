@@ -3,6 +3,12 @@
 Read-through of the iOS app as it stood at `31590fd` (v1.3.2, build 44), and what changed to
 put it on Apple's native Liquid Glass rather than a hand-built imitation of it.
 
+> **Status, 8 December 2026 — historical.** This document describes v1.3.2 and
+> the 2.0 Liquid Glass pass. The 2.0–2.2 rework changed the shape of the app:
+> three tabs, three dial styles, one palette, `ContentView` down to 295 lines,
+> design tokens in `VeluraTheme.swift` and `DESIGN.md`, deployment target
+> **iOS 26.1**. Phase reports: `../velura-p0-report.md` … `p7-report.md`.
+
 ## 1. What the app is
 
 | Layer | Files | Notes |
@@ -18,7 +24,7 @@ put it on Apple's native Liquid Glass rather than a hand-built imitation of it.
 | Media | `DriveMediaController.swift` | MusicKit, Spotify PKCE, now-playing |
 | Shared | `VeluraGlass.swift`, `VeluraMotion.swift`, `AdaptiveFont.swift` | design primitives, motion tokens, dynamic-type scaling |
 
-Deployment target is iOS 26.0, so every Liquid Glass API is available unconditionally — there is
+Deployment target is iOS 26.1, so every Liquid Glass API is available unconditionally — there is
 no fallback ladder to write and no `#available(iOS 26…)` guard to add.
 
 ## 2. What the glass audit found
