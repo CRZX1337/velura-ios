@@ -859,7 +859,7 @@ struct DriveModeView: View {
                 Image(systemName: "xmark")
                     .modifier(AdaptiveFont(size: 13, weight: .bold))
                     .foregroundStyle(SpeedometerStyle.secondary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
                     .background(SpeedometerStyle.foreground.opacity(0.08), in: Circle())
             }
             .buttonStyle(VeluraGlassPressButtonStyle())
@@ -1077,7 +1077,7 @@ struct DriveModeView: View {
                         Image(systemName: "arrow.up.right.square")
                             .modifier(AdaptiveFont(size: 14, weight: .semibold))
                             .foregroundStyle(SpeedometerStyle.foreground)
-                            .frame(width: 36, height: 36)
+                            .frame(width: 44, height: 44)
                             .background(SpeedometerStyle.foreground.opacity(0.08), in: Circle())
                     }
                     .buttonStyle(VeluraGlassPressButtonStyle())
