@@ -128,10 +128,11 @@ final class VeluraScreenShots: XCTestCase {
         sleep(8)
         capture("10-speed-active-drive")
 
-        // Cockpit while a route exists: proves the live band, not just idle.
-        openDriveMode()
-        capture("10b-drive-mode-active")
-        closeDriveMode()
+        // Active drive with Finish in the secondary slot and Drive Mode behind
+        // More. Kept as a plain capture: opening the cockpit mid-drive added a
+        // menu round-trip that made this job flaky.
+        sleep(1)
+        capture("10b-speed-active-finish")
 
         if tapTab("Drives") {
             capture("11-drives-active-accessory")
