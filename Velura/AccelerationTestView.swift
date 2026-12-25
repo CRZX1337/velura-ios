@@ -8,13 +8,17 @@ struct AccelerationTestView: View {
     @Namespace private var targetSelectionNamespace
     @AppStorage("speedometer.usesMiles") private var usesMiles = false
 
-    private var unitConversion: Double { usesMiles ? 0.621371 : 1 }
+    private var unitConversion: Double { usesMiles ? 1 / 1.609344 : 1 }
     private var speedUnit: String { usesMiles ? "mph" : "km/h" }
     private var spokenSpeedUnit: String { usesMiles ? "miles per hour" : "kilometres per hour" }
-    private var target: Int { displayedTarget(Int(model.accelerationTargetKmh.rounded())) }
+    private var target: Int { displayedTarget(model.accelerationTargetKmh) }
 
-    private func displayedTarget(_ targetKmh: Int) -> Int {
-        Int((Double(targetKmh) * unitConversion).rounded())
+    private func displayedTarget(_ targetKmh: Double) -> Int {
+        Int((targetKmh * unitConversion).rounded())
+    }
+
+    private func displayTargetKmh(forAttemptTarget targetKmh: Int) -> Double {
+        SpeedometerModel.accelerationTargetKmh(forPreset: targetKmh)
     }
 
     var body: some View {
@@ -41,7 +45,7 @@ struct AccelerationTestView: View {
                         resultCard(isCompact: stackedTargets)
                         bestTimeCard
                         actionButtons
-                        Text("Test runs use GPS only and are not saved as drives.")
+                        Text("Test runs use GPS only and are not saved as drives. Results are interpolated between GPS samples.")
                             .modifier(AdaptiveFont(size: 12, weight: .medium))
                             .foregroundStyle(SpeedometerStyle.secondary)
                             .multilineTextAlignment(.center)
@@ -113,12 +117,13 @@ struct AccelerationTestView: View {
     }
 
     private func presetTargetButton(_ preset: Int) -> some View {
-        targetButton(title: "0–\(displayedTarget(preset)) \(speedUnit)", isSelected: model.accelerationPreset == preset) {
+        let targetKmh = SpeedometerModel.accelerationTargetKmh(forPreset: preset)
+        return targetButton(title: "0–\(displayedTarget(targetKmh)) \(speedUnit)", isSelected: model.accelerationPreset == preset) {
             withAnimation(VeluraMotion.animation(VeluraMotion.selection, reduceMotion: reduceMotion)) {
                 model.selectAccelerationPreset(preset)
             }
         }
-        .accessibilityLabel("Acceleration target zero to \(displayedTarget(preset)) \(spokenSpeedUnit)")
+        .accessibilityLabel("Acceleration target zero to \(displayedTarget(targetKmh)) \(spokenSpeedUnit)")
     }
 
     private var customTargetButton: some View {
@@ -217,8 +222,11 @@ struct AccelerationTestView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.opacity)
 
-            TimelineView(.animation(minimumInterval: 0.05, paused: model.accelerationState != .timing)) { context in
-                let time = String(format: "%.2f", model.accelerationElapsed(at: context.date))
+            TimelineView(.animation(minimumInterval: 0.05, paused: model.accelerationState != .timing)) { _ in
+                let time = String(
+                    format: model.accelerationState == .completed ? "%.1f" : "%.2f",
+                    model.accelerationElapsedNow()
+                )
                 let color = model.accelerationState == .completed ? SpeedometerStyle.accent : SpeedometerStyle.foreground
                 Group {
                     if isCompact {
@@ -262,6 +270,15 @@ struct AccelerationTestView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
+
+            if model.accelerationState == .completed {
+                Text("GPS estimate · interpolated between samples · varies with signal")
+                    .modifier(AdaptiveFont(size: 11, weight: .semibold))
+                    .foregroundStyle(SpeedometerStyle.secondary.opacity(0.82))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 24)
@@ -314,7 +331,7 @@ struct AccelerationTestView: View {
             if let last = model.accelerationResult,
                let best = model.bestAccelerationTime,
                !model.isNewAccelerationBest {
-                Text(String(format: "%+.2f s vs best", last - best))
+                Text(String(format: "%+.1f s vs best", last - best))
                     .modifier(AdaptiveFont(size: 12, weight: .medium).monospacedDigit())
                     .foregroundStyle(last > best ? SpeedometerStyle.warning : SpeedometerStyle.mint)
             }
@@ -392,7 +409,7 @@ struct AccelerationTestView: View {
                 VStack(alignment: .leading, spacing: 9) {
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("0–\(displayedTarget(group.targetKmh)) \(speedUnit)")
+                            Text("0–\(displayedTarget(displayTargetKmh(forAttemptTarget: group.targetKmh))) \(speedUnit)")
                                 .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.foreground)
                             Text("BEST · \(group.bestTime.map(accelerationTimeText) ?? "—")")
@@ -401,7 +418,7 @@ struct AccelerationTestView: View {
                         }
                     } else {
                         HStack {
-                            Text("0–\(displayedTarget(group.targetKmh)) \(speedUnit)")
+                            Text("0–\(displayedTarget(displayTargetKmh(forAttemptTarget: group.targetKmh))) \(speedUnit)")
                                 .modifier(AdaptiveFont(size: 13, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(SpeedometerStyle.foreground)
                             Spacer()
@@ -466,7 +483,7 @@ struct AccelerationTestView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(VeluraGlassPressButtonStyle())
-        .accessibilityLabel("Delete zero to \(displayedTarget(targetKmh)) \(spokenSpeedUnit) attempt")
+        .accessibilityLabel("Delete zero to \(displayedTarget(displayTargetKmh(forAttemptTarget: targetKmh))) \(spokenSpeedUnit) attempt")
     }
 
     private var stateTitle: String {
@@ -478,6 +495,6 @@ struct AccelerationTestView: View {
     }
 
     private func accelerationTimeText(_ time: TimeInterval) -> String {
-        String(format: "%.2f s", time)
+        String(format: "%.1f s", time)
     }
 }

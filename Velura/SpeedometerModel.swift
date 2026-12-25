@@ -107,6 +107,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private var accelerationTiming = AccelerationTimingMachine()
     private var previousLocation: CLLocation?
     private var lastValidLocation: CLLocation?
+    private var lastValidLocationMonotonicAt: TimeInterval?
     @Published private(set) var routeCoordinates: [DriveRoutePoint] = []
     private var sessionStartedAt: Date?
     private var pausedStartedAt: Date?
@@ -153,7 +154,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     var accelerationState: AccelerationTestState { accelerationTiming.state }
     var canBeginAccelerationRun: Bool { accelerationTiming.canBeginAccelerationRun }
-    private var accelerationRunStartedAt: Date? { accelerationTiming.runStartedAt }
+    private var accelerationRunStartedAt: TimeInterval? { accelerationTiming.runStartedAt }
 
     /// Runs a lifecycle mutation and notifies SwiftUI only when the phase changed.
     @discardableResult
@@ -576,11 +577,22 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     static let accelerationPresetValuesKmh: [Int] = [20, 50, 100, 200, 97, 161]
+    private static let kilometersPerHourPerMile = 1.609344
+
+    /// Presets keep their legacy storage keys, but imperial presets resolve to
+    /// the exact km/h equivalent of 60 and 100 mph instead of rounded stand-ins.
+    static func accelerationTargetKmh(forPreset preset: Int) -> Double {
+        switch preset {
+        case 97: return 60 * kilometersPerHourPerMile
+        case 161: return 100 * kilometersPerHourPerMile
+        default: return Double(preset)
+        }
+    }
 
     func selectAccelerationPreset(_ preset: Int) {
         guard Self.accelerationPresetValuesKmh.contains(preset) else { return }
         accelerationPreset = preset
-        accelerationTargetKmh = Double(preset)
+        accelerationTargetKmh = Self.accelerationTargetKmh(forPreset: preset)
         defaults.set(preset, forKey: "speedometer.acceleration.preset")
         resetAccelerationTest()
         loadBestAccelerationTime()
@@ -613,9 +625,18 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         accelerationResult = nil
         isNewAccelerationBest = false
         accelerationInterruptedForGPS = false
-        let referenceSample = hasCurrentGPSFix
-            ? lastValidLocation.map { AccelerationSample(timestamp: $0.timestamp, speedKmh: rawSpeedKmh) }
-            : nil
+        let referenceSample: AccelerationSample? = {
+            guard hasCurrentGPSFix,
+                  let lastValidLocation,
+                  let lastValidLocationMonotonicAt,
+                  ProcessInfo.processInfo.systemUptime - lastValidLocationMonotonicAt
+                    <= accelerationTiming.configuration.maximumSampleGap else { return nil }
+            return AccelerationSample(
+                timestamp: lastValidLocationMonotonicAt,
+                speedKmh: rawSpeedKmh,
+                speedAccuracyMetersPerSecond: lastValidLocation.speedAccuracy
+            )
+        }()
         withAcceleration {
             $0.arm(targetKmh: accelerationTargetKmh, referenceSample: referenceSample)
         }
@@ -648,9 +669,13 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         }
     }
 
-    func accelerationElapsed(at date: Date = .now) -> TimeInterval {
+    func accelerationElapsedNow() -> TimeInterval {
+        accelerationElapsed(atMonotonic: ProcessInfo.processInfo.systemUptime)
+    }
+
+    func accelerationElapsed(atMonotonic monotonicNow: TimeInterval) -> TimeInterval {
         if accelerationState == .timing, let accelerationRunStartedAt {
-            return max(0, date.timeIntervalSince(accelerationRunStartedAt))
+            return max(0, monotonicNow - accelerationRunStartedAt)
         }
         return accelerationResult ?? 0
     }
@@ -671,7 +696,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         accelerationAttempts.removeAll { $0.id == id }
         persistAccelerationAttempts()
 
-        let targetKey = "speedometer.acceleration.best.\(attempt.targetKmh)"
+        let targetKey = Self.accelerationBestKeyPrefix + "\(attempt.targetKmh)"
         let remainingBest = accelerationAttempts
             .filter { $0.targetKmh == attempt.targetKmh }
             .map(\.duration)
@@ -822,6 +847,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         driveStartedAt = nil
         previousLocation = nil
         lastValidLocation = nil
+        lastValidLocationMonotonicAt = nil
         routeCoordinates.removeAll()
         rawSpeedKmh = 0
         rawTopSpeedKmh = 0
@@ -903,9 +929,15 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         var receivedValidLocation = false
         var wasFirstFix = !hasGPSFix
         let filter = GPSLocationFilter()
+        let sortedLocations = locations.sorted(by: { $0.timestamp < $1.timestamp })
+        let sampleMonotonicTimes = AccelerationTimingClock.sampleTimes(
+            locationTimestamps: sortedLocations.map(\.timestamp),
+            callbackMonotonic: ProcessInfo.processInfo.systemUptime
+        )
 
-        for location in locations.sorted(by: { $0.timestamp < $1.timestamp }) {
+        for (index, location) in sortedLocations.enumerated() {
             guard lastProcessedLocationTimestamp.map({ location.timestamp > $0 }) ?? true else { continue }
+            let sampleMonotonicTime = sampleMonotonicTimes[index]
 
             if let issue = filter.issue(for: location, receivedAt: receivedAt, previousLocation: previousLocation) {
                 rejectGPSLocationSample(issue, at: receivedAt)
@@ -931,6 +963,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             if locationUpdateFailed { locationUpdateFailed = false }
             if gpsDataQualityIssue != nil { gpsDataQualityIssue = nil }
             lastValidLocation = location
+            lastValidLocationMonotonicAt = sampleMonotonicTime
             if isDriveRecording {
                 recordRoutePoint(location)
             }
@@ -947,7 +980,11 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             if isDriveRecording {
                 rawTopSpeedKmh = max(rawTopSpeedKmh, measuredSpeed)
             }
-            updateAccelerationTest(speedKmh: measuredSpeed, at: location.timestamp)
+            updateAccelerationTest(
+                speedKmh: measuredSpeed,
+                speedAccuracy: location.speedAccuracy,
+                atMonotonic: sampleMonotonicTime
+            )
             updateOverspeedWarning(triggerHaptic: true)
 
             if isDriveRecording, let previousLocation {
@@ -1094,6 +1131,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         horizontalAccuracy = -1
         resetDisplayedSpeedImmediate()
         previousLocation = nil
+        lastValidLocationMonotonicAt = nil
         stopGPSFreshnessMonitoring()
     }
 
@@ -1356,6 +1394,8 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         drivePersistenceErrorMessage = nil
     }
 
+    private static let accelerationBestKeyPrefix = "speedometer.acceleration.best."
+
     private func restoreAccelerationSettings() {
         if let data = defaults.data(forKey: accelerationAttemptsStorageKey),
            let storedAttempts = try? JSONDecoder().decode([AccelerationAttempt].self, from: data) {
@@ -1369,7 +1409,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         customAccelerationTargetKmh = min(max(defaults.object(forKey: customTargetKey) as? Int ?? 80, 20), 240)
         accelerationTargetKmh = accelerationPreset == -1
             ? Double(customAccelerationTargetKmh)
-            : Double(accelerationPreset)
+            : Self.accelerationTargetKmh(forPreset: accelerationPreset)
         loadBestAccelerationTime()
     }
 
@@ -1379,7 +1419,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             .filter { $0.targetKmh == targetKmh }
             .map(\.duration)
             .min()
-        let key = "speedometer.acceleration.best.\(targetKmh)"
+        let key = Self.accelerationBestKeyPrefix + "\(targetKmh)"
         bestAccelerationTime = recordedBest ?? defaults.object(forKey: key) as? Double
     }
 
@@ -1418,6 +1458,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         hasGPSFix = false
         lastValidGPSFixAt = nil
         previousLocation = nil
+        lastValidLocationMonotonicAt = nil
         resetDisplayedSpeedImmediate()
     }
 
@@ -1433,16 +1474,26 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         previousLocation = nil
     }
 
-    private func updateAccelerationTest(speedKmh: Double, at timestamp: Date) {
+    private func updateAccelerationTest(
+        speedKmh: Double,
+        speedAccuracy: Double,
+        atMonotonic timestamp: TimeInterval
+    ) {
         guard hasCurrentGPSFix else { return }
         let outcome = withAcceleration {
-            $0.process(AccelerationSample(timestamp: timestamp, speedKmh: speedKmh))
+            $0.process(
+                AccelerationSample(
+                    timestamp: timestamp,
+                    speedKmh: speedKmh,
+                    speedAccuracyMetersPerSecond: speedAccuracy
+                )
+            )
         }
         switch outcome {
         case .none, .started:
             break
-        case .completed(_, let endedAt, let duration):
-            completeAccelerationTest(duration: duration, at: endedAt)
+        case .completed(_, _, let duration):
+            completeAccelerationTest(duration: duration, at: Date())
         case .interrupted:
             accelerationResult = nil
             isNewAccelerationBest = false
@@ -1462,7 +1513,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             isNewAccelerationBest = true
         }
         if let bestAccelerationTime {
-            defaults.set(bestAccelerationTime, forKey: "speedometer.acceleration.best.\(targetKmh)")
+            defaults.set(bestAccelerationTime, forKey: Self.accelerationBestKeyPrefix + "\(targetKmh)")
         }
     }
 }

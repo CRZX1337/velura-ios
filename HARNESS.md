@@ -40,14 +40,14 @@ Apple-only dependency and runs it with Swift Testing on this machine:
 | `Velura/GPXExporter.swift` | string/XML generation |
 
 `tools/logic-tests/prepare.py` copies those files into the package (`Sources/VeluraCore/` is
-generated and git-ignored — never edit it). 16 tests, ~0.03 s:
+generated and git-ignored — never edit it). 19 tests, ~0.03 s:
 
 ```bash
 python tools/logic-tests/prepare.py
 swift test --package-path tools/logic-tests
 ```
 
-`VeluraTests/VeluraTests.swift` (36 tests, device-side) remains the full suite; it needs
+`VeluraTests/VeluraTests.swift` (38 tests, device-side) remains the full suite; it needs
 XCTest + CoreLocation and runs in the `build-ipa` workflow.
 
 ## Lane 2 — macOS CI (the only truth about rendering)

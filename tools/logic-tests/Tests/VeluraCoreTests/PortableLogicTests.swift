@@ -305,7 +305,7 @@ struct PortableLogicTests {
 
     @Test func accelerationTimingInterpolatesLaunchAndTargetCrossings() {
         var timing = AccelerationTimingMachine()
-        let start = Date(timeIntervalSince1970: 10_000)
+        let start: TimeInterval = 10_000
         timing.arm(
             targetKmh: 100,
             referenceSample: AccelerationSample(timestamp: start, speedKmh: 0)
@@ -313,69 +313,73 @@ struct PortableLogicTests {
         #expect(timing.state == .waitingForMovement)
         #expect(timing.canBeginAccelerationRun)
 
-        let launch = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(1), speedKmh: 10))
+        let launch = timing.process(
+            AccelerationSample(timestamp: start + 1, speedKmh: 10, speedAccuracyMetersPerSecond: 0.6)
+        )
         guard case .started(let startedAt) = launch else {
             Issue.record("Expected launch to start timing, got \(launch)")
             return
         }
-        #expect(abs(startedAt.timeIntervalSince(start) - 0.2) < 0.000_001)
+        #expect(abs(startedAt - (start + 0.2)) < 0.000_001)
         #expect(timing.state == .timing)
 
-        let finish = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(3), speedKmh: 110))
+        let finish = timing.process(
+            AccelerationSample(timestamp: start + 3, speedKmh: 110, speedAccuracyMetersPerSecond: 0.6)
+        )
         guard case .completed(let reportedStart, let endedAt, let duration) = finish else {
             Issue.record("Expected target to complete the run, got \(finish)")
             return
         }
-        #expect(abs(reportedStart.timeIntervalSince(start) - 0.2) < 0.000_001)
-        #expect(abs(endedAt.timeIntervalSince(start) - 2.8) < 0.000_001)
+        #expect(abs(reportedStart - (start + 0.2)) < 0.000_001)
+        #expect(abs(endedAt - (start + 2.8)) < 0.000_001)
         #expect(abs(duration - 2.6) < 0.000_001)
         #expect(timing.state == .completed)
         #expect(!timing.canBeginAccelerationRun)
         #expect(timing.runStartedAt == nil)
 
-        let extra = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(4), speedKmh: 150))
+        let extra = timing.process(AccelerationSample(timestamp: start + 4, speedKmh: 150))
         #expect(extra == .none)
         #expect(timing.state == .completed)
     }
 
     @Test func accelerationTimingRequiresAStandstillBeforeLaunching() {
         var timing = AccelerationTimingMachine()
-        let start = Date(timeIntervalSince1970: 20_000)
+        let start: TimeInterval = 20_000
         timing.arm(
             targetKmh: 100,
             referenceSample: AccelerationSample(timestamp: start, speedKmh: 40)
         )
         #expect(!timing.canBeginAccelerationRun)
 
-        let moving = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(1), speedKmh: 80))
+        let moving = timing.process(AccelerationSample(timestamp: start + 1, speedKmh: 80))
         #expect(moving == .none)
         #expect(timing.state == .waitingForMovement)
         #expect(!timing.canBeginAccelerationRun)
 
-        let stopped = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(2), speedKmh: 0))
+        let stopped = timing.process(AccelerationSample(timestamp: start + 2, speedKmh: 0))
         #expect(stopped == .none)
         #expect(timing.canBeginAccelerationRun)
 
-        let launch = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(3), speedKmh: 50))
+        let launch = timing.process(AccelerationSample(timestamp: start + 3, speedKmh: 50))
         guard case .started(let startedAt) = launch else {
             Issue.record("Expected standstill to re-arm the launch, got \(launch)")
             return
         }
-        #expect(abs(startedAt.timeIntervalSince(start) - 2.04) < 0.000_001)
+        #expect(abs(startedAt - (start + 2.04)) < 0.000_001)
         #expect(timing.state == .timing)
     }
 
     @Test func accelerationTimingInterruptsWhenSamplesAreMissingOrImplausible() {
         var timing = AccelerationTimingMachine()
-        let start = Date(timeIntervalSince1970: 30_000)
+        let start: TimeInterval = 30_000
         timing.arm(
             targetKmh: 100,
             referenceSample: AccelerationSample(timestamp: start, speedKmh: 0)
         )
-        _ = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(1), speedKmh: 10))
+        _ = timing.process(AccelerationSample(timestamp: start + 1, speedKmh: 10))
         #expect(timing.state == .timing)
 
-        let gapped = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(4), speedKmh: 110))
+        let gapped = timing.process(AccelerationSample(timestamp: start + 4, speedKmh: 110))
         #expect(gapped == .interrupted)
         #expect(timing.state == .ready)
         #expect(!timing.canBeginAccelerationRun)
@@ -383,28 +387,110 @@ struct PortableLogicTests {
 
         timing.arm(
             targetKmh: 100,
-            referenceSample: AccelerationSample(timestamp: start.addingTimeInterval(5), speedKmh: 0)
+            referenceSample: AccelerationSample(timestamp: start + 5, speedKmh: 0)
         )
-        let implausible = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(6), speedKmh: -5))
+        let implausible = timing.process(AccelerationSample(timestamp: start + 6, speedKmh: -5))
         #expect(implausible == .interrupted)
         #expect(timing.state == .ready)
     }
 
+    @Test func accelerationTimingRejectsInaccurateSpeedSamples() {
+        var timing = AccelerationTimingMachine()
+        let start: TimeInterval = 35_000
+
+        // A poor reference fix cannot arm the standstill detector.
+        timing.arm(
+            targetKmh: 100,
+            referenceSample: AccelerationSample(
+                timestamp: start,
+                speedKmh: 0,
+                speedAccuracyMetersPerSecond: 3
+            )
+        )
+        #expect(timing.state == .waitingForMovement)
+        #expect(!timing.canBeginAccelerationRun)
+
+        timing.arm(
+            targetKmh: 100,
+            referenceSample: AccelerationSample(
+                timestamp: start + 1,
+                speedKmh: 0,
+                speedAccuracyMetersPerSecond: 0.5
+            )
+        )
+        #expect(timing.canBeginAccelerationRun)
+
+        let noisy = timing.process(
+            AccelerationSample(
+                timestamp: start + 2,
+                speedKmh: 10,
+                speedAccuracyMetersPerSecond: 2.1
+            )
+        )
+        #expect(noisy == .interrupted)
+        #expect(timing.state == .ready)
+
+        // At the threshold itself a sample is still accepted.
+        timing.arm(
+            targetKmh: 100,
+            referenceSample: AccelerationSample(
+                timestamp: start + 3,
+                speedKmh: 0,
+                speedAccuracyMetersPerSecond: 2.0
+            )
+        )
+        #expect(timing.canBeginAccelerationRun)
+    }
+
+    @Test func accelerationTimingMatchesOneAndTenHertzCadences() {
+        func run(step: TimeInterval, sampleCount: Int) -> AccelerationTimingOutcome? {
+            var timing = AccelerationTimingMachine()
+            timing.arm(
+                targetKmh: 100,
+                referenceSample: AccelerationSample(timestamp: 0, speedKmh: 0, speedAccuracyMetersPerSecond: 0.5)
+            )
+            for index in 1...sampleCount {
+                let time = Double(index) * step
+                let outcome = timing.process(
+                    AccelerationSample(
+                        timestamp: time,
+                        speedKmh: 10 * time,
+                        speedAccuracyMetersPerSecond: 0.5
+                    )
+                )
+                if case .completed = outcome { return outcome }
+            }
+            return nil
+        }
+
+        guard case .completed(let slowStart, let slowEnd, let slowDuration) = run(step: 1, sampleCount: 12),
+              case .completed(let fastStart, let fastEnd, let fastDuration) = run(step: 0.1, sampleCount: 120) else {
+            Issue.record("Expected both sample cadences to complete the run")
+            return
+        }
+        #expect(abs(slowStart - 0.2) < 0.000_001)
+        #expect(abs(fastStart - 0.2) < 0.000_001)
+        #expect(abs(slowEnd - 10) < 0.000_001)
+        #expect(abs(fastEnd - 10) < 0.000_001)
+        #expect(abs(slowDuration - 9.8) < 0.000_001)
+        #expect(abs(fastDuration - 9.8) < 0.000_001)
+    }
+
     @Test func accelerationTimingHandlesLaunchAndTargetWithinOneSampleInterval() {
         var timing = AccelerationTimingMachine()
-        let start = Date(timeIntervalSince1970: 40_000)
+        let start: TimeInterval = 40_000
         timing.arm(
             targetKmh: 100,
             referenceSample: AccelerationSample(timestamp: start, speedKmh: 0)
         )
 
-        let finish = timing.process(AccelerationSample(timestamp: start.addingTimeInterval(1), speedKmh: 120))
+        let finish = timing.process(AccelerationSample(timestamp: start + 1, speedKmh: 120))
         guard case .completed(let startedAt, let endedAt, let duration) = finish else {
             Issue.record("Expected a single-sample launch and finish, got \(finish)")
             return
         }
-        #expect(abs(startedAt.timeIntervalSince(start) - (2.0 / 120.0)) < 0.000_001)
-        #expect(abs(endedAt.timeIntervalSince(start) - (100.0 / 120.0)) < 0.000_001)
+        #expect(abs((startedAt - start) - (2.0 / 120.0)) < 0.000_001)
+        #expect(abs((endedAt - start) - (100.0 / 120.0)) < 0.000_001)
         #expect(abs(duration - (98.0 / 120.0)) < 0.000_001)
         #expect(timing.state == .completed)
 
@@ -412,6 +498,30 @@ struct PortableLogicTests {
         #expect(timing.state == .ready)
         #expect(timing.runStartedAt == nil)
         #expect(!timing.canBeginAccelerationRun)
+    }
+
+    @Test func accelerationSampleClockMapsWallClockJumpsToMonotonicTime() {
+        let batch = [
+            Date(timeIntervalSince1970: 1_000),
+            Date(timeIntervalSince1970: 1_001)
+        ]
+        let first = AccelerationTimingClock.sampleTimes(
+            locationTimestamps: batch,
+            callbackMonotonic: 50
+        )
+        #expect(first == [49, 50])
+
+        // A large forward wall-clock jump between callbacks must not leak into
+        // the monotonic clock; only the elapsed uptime and in-batch spacing count.
+        let jumped = AccelerationTimingClock.sampleTimes(
+            locationTimestamps: [
+                Date(timeIntervalSince1970: 9_000),
+                Date(timeIntervalSince1970: 9_001)
+            ],
+            callbackMonotonic: 51
+        )
+        #expect(jumped == [50, 51])
+        #expect(AccelerationTimingClock.sampleTimes(locationTimestamps: [], callbackMonotonic: 0).isEmpty)
     }
 
     private func temporaryHistoryStorage() -> (URL, UserDefaults, String) {

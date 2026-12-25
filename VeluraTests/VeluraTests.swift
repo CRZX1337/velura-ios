@@ -27,6 +27,27 @@ struct VeluraTests {
         #expect(filter.issue(for: sample, receivedAt: timestamp, previousLocation: nil) == .implausible)
     }
 
+    @Test func rejectsLocationSamplesWithLooseSpeedAccuracy() {
+        let timestamp = Date(timeIntervalSince1970: 1_000)
+        func sample(speedAccuracy: CLLocationSpeedAccuracy) -> CLLocation {
+            CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: 37, longitude: -122),
+                altitude: 0,
+                horizontalAccuracy: 5,
+                verticalAccuracy: 10,
+                course: 0,
+                courseAccuracy: 5,
+                speed: 10,
+                speedAccuracy: speedAccuracy,
+                timestamp: timestamp
+            )
+        }
+
+        #expect(filter.issue(for: sample(speedAccuracy: 5), receivedAt: timestamp, previousLocation: nil) == nil)
+        #expect(filter.issue(for: sample(speedAccuracy: 5.1), receivedAt: timestamp, previousLocation: nil) == .inaccurate)
+        #expect(filter.issue(for: sample(speedAccuracy: 15), receivedAt: timestamp, previousLocation: nil) == .inaccurate)
+    }
+
     @Test func rejectsImplausiblePositionJump() {
         let timestamp = Date(timeIntervalSince1970: 1_000)
         let previous = location(latitude: 37, longitude: -122, accuracy: 5, speed: 0, at: timestamp)
@@ -749,6 +770,14 @@ struct VeluraTests {
         #expect(model.accelerationState == .ready)
         #expect(!model.hasUnfinishedSession)
         #expect(!model.isSessionActive)
+    }
+
+    @Test @MainActor func accelerationPresetsUseExactMetricAndImperialTargets() {
+        #expect(SpeedometerModel.accelerationTargetKmh(forPreset: 50) == 50)
+        #expect(SpeedometerModel.accelerationTargetKmh(forPreset: 100) == 100)
+        #expect(SpeedometerModel.accelerationTargetKmh(forPreset: 200) == 200)
+        #expect(SpeedometerModel.accelerationTargetKmh(forPreset: 97) == 60 * 1.609344)
+        #expect(SpeedometerModel.accelerationTargetKmh(forPreset: 161) == 100 * 1.609344)
     }
 
     @Test func mapsNavigationManeuverInstructionsAndFormatsDistances() {

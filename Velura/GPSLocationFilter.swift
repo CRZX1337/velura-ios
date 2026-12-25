@@ -27,7 +27,10 @@ struct GPSLocationFilter {
 
     private let maximumSampleAge = GPSLocationFilter.freshnessWindow
     private let maximumHorizontalAccuracy: CLLocationAccuracy = 35
-    private let maximumSpeedAccuracy: Double = 15
+    /// Reject samples whose reported speed error is so large that the speed
+    /// reading (and any drive/acceleration math built on it) is meaningless.
+    /// Acceleration timing applies a stricter 2 m/s gate on top of this.
+    static let maximumSpeedAccuracy: Double = 5
     private let maximumPlausibleSpeedKmh = 360.0
     private let maximumPlausibleSpeedMetersPerSecond = 100.0
     private let maximumPositionErrorAllowance: CLLocationDistance = 40
@@ -59,7 +62,7 @@ struct GPSLocationFilter {
             guard location.speed * 3.6 <= maximumPlausibleSpeedKmh else { return .implausible }
         }
         guard location.speedAccuracy.isFinite else { return .inaccurate }
-        if hasValidSpeed && location.speedAccuracy >= 0 && location.speedAccuracy > maximumSpeedAccuracy {
+        if hasValidSpeed && location.speedAccuracy >= 0 && location.speedAccuracy > Self.maximumSpeedAccuracy {
             return .inaccurate
         }
 
