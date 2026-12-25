@@ -18,6 +18,7 @@ DEST = pathlib.Path(__file__).resolve().parent / "Sources" / "VeluraCore"
 
 PORTABLE_FILES = [
     "DriveModels.swift",
+    "DriveSession.swift",
     "DriveFileStorage.swift",
     "DrivingInsightsCalculator.swift",
     "GPXExporter.swift",

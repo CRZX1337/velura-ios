@@ -188,6 +188,121 @@ struct PortableLogicTests {
         #expect(reloaded.snapshot?.routeCoordinates == points)
     }
 
+    @Test func accelerationTestSessionNeverCreatesADriveDraftOrFinishes() {
+        var machine = DriveSessionMachine()
+        #expect(machine.phase == .idle)
+        #expect(machine.requestStart(.accelerationTest) == .proceed(.accelerationTest))
+
+        machine.waitForAuthorization(.accelerationTest)
+        #expect(machine.authorizationOrigin == .accelerationTest)
+        #expect(!machine.hasDriveDraft)
+
+        #expect(machine.begin(.accelerationTest) == .startedNew(.accelerationTest))
+        #expect(machine.phase == .active(.accelerationTest))
+        #expect(machine.isGPSStreaming)
+        #expect(machine.isTestSessionActive)
+        #expect(!machine.isDriveActive)
+        #expect(!machine.hasDriveDraft)
+
+        // A test run can never pause or be saved as a drive.
+        #expect(!machine.pauseDrive())
+        #expect(!machine.beginFinishingDrive())
+        #expect(machine.phase == .active(.accelerationTest))
+
+        // Starting something else while the test session runs is ignored.
+        #expect(machine.requestStart(.accelerationTest) == .ignore)
+        #expect(machine.requestStart(.drive) == .ignore)
+
+        machine.reset()
+        #expect(machine.phase == .idle)
+        #expect(!machine.isGPSStreaming)
+        #expect(!machine.hasDriveDraft)
+    }
+
+    @Test func driveSessionPausesResumesFinishesAndRetriesAfterFailure() {
+        var machine = DriveSessionMachine()
+        #expect(machine.requestStart(.drive) == .proceed(.drive))
+        machine.waitForAuthorization(.drive)
+        #expect(machine.authorizationOrigin == .drive)
+        #expect(machine.begin(.drive) == .startedNew(.drive))
+        #expect(machine.phase == .active(.drive))
+        #expect(machine.isDriveActive)
+        #expect(machine.hasDriveDraft)
+
+        #expect(machine.pauseDrive())
+        #expect(machine.phase == .paused)
+        #expect(machine.hasDriveDraft)
+        #expect(!machine.isGPSStreaming)
+        #expect(machine.requestStart(.accelerationTest) == .ignore)
+        #expect(machine.requestStart(.drive) == .proceed(.drive))
+
+        #expect(machine.begin(.drive) == .resumedDrive)
+        #expect(machine.isDriveActive)
+        #expect(machine.beginFinishingDrive())
+        #expect(machine.isFinishingDrive)
+        #expect(machine.hasDriveDraft)
+        #expect(!machine.beginFinishingDrive())
+        #expect(machine.requestStart(.drive) == .ignore)
+
+        // A failed save returns the draft to paused so the user can retry.
+        machine.failFinishingDrive()
+        #expect(machine.phase == .paused)
+        #expect(machine.beginFinishingDrive())
+        machine.reset()
+        #expect(machine.phase == .idle)
+    }
+
+    @Test func deniedAuthorizationReturnsToIdleOrKeepsAPausedDriveDraft() {
+        var idleMachine = DriveSessionMachine()
+        idleMachine.waitForAuthorization(.drive)
+        #expect(idleMachine.phase == .authorizing(.drive, resumingDrive: false))
+        idleMachine.authorizationDenied()
+        #expect(idleMachine.phase == .idle)
+
+        var pausedMachine = DriveSessionMachine()
+        #expect(pausedMachine.begin(.drive) == .startedNew(.drive))
+        #expect(pausedMachine.pauseDrive())
+        pausedMachine.waitForAuthorization(.drive)
+        #expect(pausedMachine.phase == .authorizing(.drive, resumingDrive: true))
+        #expect(pausedMachine.hasDriveDraft)
+        pausedMachine.authorizationDenied()
+        #expect(pausedMachine.phase == .paused)
+        #expect(pausedMachine.hasDriveDraft)
+        #expect(pausedMachine.begin(.accelerationTest) == nil)
+        #expect(pausedMachine.begin(.drive) == .resumedDrive)
+
+        var testMachine = DriveSessionMachine()
+        testMachine.waitForAuthorization(.accelerationTest)
+        testMachine.authorizationDenied()
+        #expect(testMachine.phase == .idle)
+        #expect(!testMachine.hasDriveDraft)
+    }
+
+    @Test func recoveryAndPermissionInterruptionRequireAnExplicitDriveDecision() {
+        var machine = DriveSessionMachine()
+        machine.restoreDriveForRecovery()
+        #expect(machine.phase == .recovering)
+        #expect(machine.isRecoveringDrive)
+        #expect(machine.hasDriveDraft)
+        #expect(machine.requestStart(.drive) == .chooseRecovery)
+        #expect(machine.requestStart(.accelerationTest) == .chooseRecovery)
+
+        machine.leaveRecoveryForResume()
+        #expect(machine.phase == .paused)
+        #expect(machine.requestStart(.drive) == .proceed(.drive))
+        #expect(machine.begin(.drive) == .resumedDrive)
+
+        machine.interruptActiveDrive()
+        #expect(machine.phase == .recovering)
+        #expect(machine.requestStart(.drive) == .chooseRecovery)
+
+        machine.leaveRecoveryForResume()
+        #expect(machine.beginFinishingDrive())
+        #expect(machine.isFinishingDrive)
+        #expect(machine.hasDriveDraft)
+        #expect(machine.requestStart(.accelerationTest) == .ignore)
+    }
+
     private func temporaryHistoryStorage() -> (URL, UserDefaults, String) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("VeluraLogic-\(UUID().uuidString)")
         let suiteName = "VeluraLogicTests.\(UUID().uuidString)"

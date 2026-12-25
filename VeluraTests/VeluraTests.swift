@@ -711,6 +711,46 @@ struct VeluraTests {
         #expect(model.driveState == .idle)
     }
 
+    @Test @MainActor func accelerationTestControlsDoNotAlterAnActiveDriveSession() async {
+        let model = SpeedometerModel()
+        for _ in 0..<200 where model.isDriveStorageLoading {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        #expect(!model.isDriveStorageLoading)
+        model.resetSession()
+
+        let base = Date()
+        model.simulateSessionStartForTesting(at: base.addingTimeInterval(-4))
+        #expect(model.driveState == .active)
+        #expect(model.isSessionActive)
+
+        model.startAccelerationTest()
+        #expect(model.accelerationState == .waitingForMovement)
+        #expect(model.isSessionActive)
+
+        model.resetAccelerationTest()
+        #expect(model.accelerationState == .ready)
+        #expect(model.isSessionActive)
+        #expect(model.hasUnfinishedSession)
+
+        model.endAccelerationTest()
+        #expect(model.driveState == .active)
+        #expect(model.hasUnfinishedSession)
+
+        model.resetSession()
+        #expect(model.driveState == .idle)
+        #expect(!model.hasUnfinishedSession)
+    }
+
+    @Test @MainActor func endingAccelerationTestOnIdleModelIsHarmless() {
+        let model = SpeedometerModel()
+        model.endAccelerationTest()
+        #expect(model.driveState == .idle)
+        #expect(model.accelerationState == .ready)
+        #expect(!model.hasUnfinishedSession)
+        #expect(!model.isSessionActive)
+    }
+
     @Test func mapsNavigationManeuverInstructionsAndFormatsDistances() {
         #expect(NavigationManeuverHelper.symbol(for: "Turn left onto Main St") == "arrow.turn.up.left")
         #expect(NavigationManeuverHelper.symbol(for: "Turn right onto Oak Ave") == "arrow.turn.up.right")

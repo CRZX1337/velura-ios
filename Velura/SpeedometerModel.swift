@@ -91,16 +91,11 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published private(set) var locationUpdateFailed = false
     @Published private(set) var gpsDataQualityIssue: GPSLocationIssue?
     @Published private(set) var accelerationInterruptedForGPS = false
-    @Published private(set) var isSessionActive = false
     @Published private(set) var isOverspeedWarningActive = false
-    @Published private(set) var hasUnfinishedSession = false
     @Published private(set) var isDriveStorageLoading = true
-    @Published private(set) var isFinishingSession = false
     @Published var drivePersistenceErrorMessage: String?
     @Published var showDriveRecoveryChoice = false
     @Published private(set) var accelerationPreset = 50
-    /// A test run must never become a drive record.
-    private(set) var isAccelerationTest = false
     @Published private(set) var customAccelerationTargetKmh = 80
     @Published private(set) var accelerationTargetKmh = 50.0
     @Published private(set) var accelerationState: AccelerationTestState = .ready
@@ -115,6 +110,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private let accelerationAttemptsStorageKey = "speedometer.acceleration.attempts"
     private let gpsFixStaleAfter = GPSLocationFilter.freshnessWindow
     private var gpsFreshnessTimer: Timer?
+    private var session = DriveSessionMachine()
     private var previousLocation: CLLocation?
     private var lastValidLocation: CLLocation?
     @Published private(set) var routeCoordinates: [DriveRoutePoint] = []
@@ -126,11 +122,8 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private var routeSegmentIndex = 0
     private var interruptionGaps: [DriveInterruptionGap] = []
     private var pendingGapStartAt: Date?
-    private var isAwaitingDriveRecoveryDecision = false
     private var accelerationRunStartedAt: Date?
     @Published private(set) var canBeginAccelerationRun = false
-    private var pendingAccelerationArm = false
-    private var pendingSessionStart = false
     private let accelerationStartThresholdKmh = 2.0
     private let movingSpeedThresholdKmh = 3.0
     private var overspeedWarningEnabled = false
@@ -150,6 +143,33 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private let uiPublishInterval: TimeInterval = 0.25
     private var lastUIPublishAt = Date.distantPast
     private var pendingUIPublishTask: Task<Void, Never>?
+
+    // MARK: - Session state
+
+    /// True while a drive is actively recording GPS.
+    var isSessionActive: Bool { session.isDriveActive }
+
+    /// True whenever an unfinished drive draft exists (active, paused, saving, recovering).
+    var hasUnfinishedSession: Bool { session.hasDriveDraft }
+
+    var isFinishingSession: Bool { session.isFinishingDrive }
+
+    /// True while a GPS-only acceleration test session is running.
+    var isTestSessionActive: Bool { session.isTestSessionActive }
+
+    /// GPS is streaming for either a drive or an acceleration test.
+    private var isGPSStreaming: Bool { session.isGPSStreaming }
+
+    /// Runs a lifecycle mutation and notifies SwiftUI only when the phase changed.
+    @discardableResult
+    private func withSession<T>(_ body: (inout DriveSessionMachine) -> T) -> T {
+        let before = session.phase
+        let result = body(&session)
+        if session.phase != before {
+            objectWillChange.send()
+        }
+        return result
+    }
 
     override init() {
         authorizationStatus = locationManager.authorizationStatus
@@ -178,12 +198,12 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     var isGPSFixStale: Bool {
-        guard isSessionActive, let lastValidGPSFixAt, !locationUpdateFailed else { return false }
+        guard isGPSStreaming, let lastValidGPSFixAt, !locationUpdateFailed else { return false }
         return !GPSLocationFilter.isFresh(lastAcceptedAt: lastValidGPSFixAt, now: .now)
     }
 
     private var hasCurrentGPSFix: Bool {
-        guard isSessionActive,
+        guard isGPSStreaming,
               hasGPSFix,
               gpsDataQualityIssue == nil,
               let lastValidGPSFixAt else { return false }
@@ -204,7 +224,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             if locationUpdateFailed { return "GPS UNAVAILABLE" }
             if let gpsDataQualityIssue { return gpsDataQualityIssue.title }
             if isGPSFixStale { return "GPS STALE" }
-            return isSessionActive ? "SEARCHING FOR GPS" : "GPS READY"
+            return isGPSStreaming ? "SEARCHING FOR GPS" : "GPS READY"
         @unknown default:
             return "GPS STANDBY"
         }
@@ -222,7 +242,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             if locationUpdateFailed { return "Location updates failed · retrying" }
             if let gpsDataQualityIssue { return gpsDataQualityIssue.detail }
             if isGPSFixStale { return "Last GPS fix is stale · searching" }
-            return isSessionActive ? "Searching for a fresh GPS fix" : "Ready when you are"
+            return isGPSStreaming ? "Searching for a fresh GPS fix" : "Ready when you are"
         @unknown default:
             return "Waiting for location permission"
         }
@@ -343,11 +363,11 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         switch accelerationState {
         case .ready:
             if accelerationInterruptedForGPS { return "GPS INTERRUPTED" }
-            if isSessionActive && !hasCurrentGPSFix { return gpsStatusTitle }
+            if isGPSStreaming && !hasCurrentGPSFix { return gpsStatusTitle }
             if authorizationStatus == .denied || authorizationStatus == .restricted { return gpsStatusTitle }
             return "READY"
         case .waitingForMovement:
-            if !isSessionActive || !hasCurrentGPSFix { return gpsStatusTitle }
+            if !isGPSStreaming || !hasCurrentGPSFix { return gpsStatusTitle }
             return canBeginAccelerationRun ? "ARMED" : "WAIT FOR STOP"
         case .timing:
             return "TIMING"
@@ -362,12 +382,12 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             if accelerationInterruptedForGPS {
                 return "GPS was lost; wait for a fresh fix and arm again"
             }
-            if (isSessionActive && !hasCurrentGPSFix) || authorizationStatus == .denied || authorizationStatus == .restricted {
+            if (isGPSStreaming && !hasCurrentGPSFix) || authorizationStatus == .denied || authorizationStatus == .restricted {
                 return gpsStatusDetail
             }
             return "Start from a standstill to begin timing"
         case .waitingForMovement:
-            if !isSessionActive || !hasCurrentGPSFix {
+            if !isGPSStreaming || !hasCurrentGPSFix {
                 return gpsStatusDetail == "Allow location access in Settings"
                     ? "Allow location access to measure your launch"
                     : gpsStatusDetail
@@ -416,7 +436,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     private func updateIdleTimerState() {
-        let shouldKeepAwake = isSessionActive
+        let shouldKeepAwake = isGPSStreaming
             && keepScreenAwakeEnabled
             && UIApplication.shared.applicationState == .active
         if UIApplication.shared.isIdleTimerDisabled != shouldKeepAwake {
@@ -498,28 +518,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     func startSession() {
         guard !isDriveStorageLoading, !isFinishingSession else { return }
-        guard !isAwaitingDriveRecoveryDecision else {
-            showDriveRecoveryChoice = true
-            return
-        }
-
-        switch locationManager.authorizationStatus {
-        case .notDetermined:
-            pendingSessionStart = true
-            locationManager.requestWhenInUseAuthorization()
-        case .denied, .restricted:
-            pendingAccelerationArm = false
-            isAccelerationTest = false
-            accelerationState = .ready
-            showLocationAlert = true
-        case .authorizedAlways, .authorizedWhenInUse:
-            beginSession()
-        @unknown default:
-            pendingAccelerationArm = false
-            isAccelerationTest = false
-            accelerationState = .ready
-            showLocationAlert = true
-        }
+        handleStartRequest(session.requestStart(.drive))
     }
 
     func resumeRecoveredDrive() {
@@ -527,9 +526,32 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             showDriveRecoveryChoice = false
             return
         }
-        isAwaitingDriveRecoveryDecision = false
+        withSession { $0.leaveRecoveryForResume() }
         showDriveRecoveryChoice = false
         startSession()
+    }
+
+    private func handleStartRequest(_ decision: SessionRequestDecision) {
+        switch decision {
+        case .ignore:
+            return
+        case .chooseRecovery:
+            showDriveRecoveryChoice = true
+        case .proceed(let origin):
+            switch locationManager.authorizationStatus {
+            case .notDetermined:
+                withSession { $0.waitForAuthorization(origin) }
+                locationManager.requestWhenInUseAuthorization()
+            case .denied, .restricted:
+                resetAccelerationTest()
+                showLocationAlert = true
+            case .authorizedAlways, .authorizedWhenInUse:
+                beginSession(origin: origin)
+            @unknown default:
+                resetAccelerationTest()
+                showLocationAlert = true
+            }
+        }
     }
 
     static let accelerationPresetValuesKmh: [Int] = [20, 50, 100, 200, 97, 161]
@@ -556,8 +578,14 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     func startAccelerationTest() {
         guard !isDriveStorageLoading, !isFinishingSession else { return }
-        guard !isAwaitingDriveRecoveryDecision else {
+        if session.isRecoveringDrive {
             showDriveRecoveryChoice = true
+            return
+        }
+        switch session.phase {
+        case .idle, .active(_), .authorizing(_, _):
+            break
+        case .paused, .finishing, .recovering:
             return
         }
         guard accelerationState != .waitingForMovement && accelerationState != .timing else { return }
@@ -568,23 +596,34 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         accelerationState = .waitingForMovement
         canBeginAccelerationRun = hasCurrentGPSFix && rawSpeedKmh < accelerationStartThresholdKmh
 
-        isAccelerationTest = true
-        guard isSessionActive else {
-            pendingAccelerationArm = true
-            startSession()
-            return
+        // An acceleration test never owns a drive record. From idle it starts a
+        // GPS-only test session; alongside an active drive it only borrows samples.
+        if case .idle = session.phase {
+            handleStartRequest(session.requestStart(.accelerationTest))
         }
     }
 
     func resetAccelerationTest() {
-        isAccelerationTest = false
-        pendingAccelerationArm = false
         canBeginAccelerationRun = false
         accelerationRunStartedAt = nil
         accelerationResult = nil
         isNewAccelerationBest = false
         accelerationInterruptedForGPS = false
         accelerationState = .ready
+    }
+
+    /// Ends the acceleration-test UI session. Test-only GPS is stopped and
+    /// discarded; an active or paused drive is left untouched.
+    func endAccelerationTest() {
+        resetAccelerationTest()
+        switch session.phase {
+        case .authorizing(let origin, _) where origin == .accelerationTest:
+            withSession { $0.reset() }
+        case .active(.accelerationTest):
+            resetSession()
+        default:
+            break
+        }
     }
 
     func accelerationElapsed(at date: Date = .now) -> TimeInterval {
@@ -627,7 +666,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func pauseSession() {
-        guard isSessionActive else { return }
+        guard session.isDriveActive else { return }
         let pausedAt = Date()
         if let sessionStartedAt {
             elapsedSeconds += max(0, pausedAt.timeIntervalSince(sessionStartedAt))
@@ -635,7 +674,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         sessionStartedAt = nil
         pausedStartedAt = pausedAt
         pendingGapStartAt = pendingGapStartAt ?? lastProcessedLocationTimestamp ?? pausedAt
-        isSessionActive = false
+        withSession { $0.pauseDrive() }
         updateIdleTimerState()
         stopGPSFreshnessMonitoring()
         hasGPSFix = false
@@ -648,9 +687,8 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         previousLocation = nil
         updateDriveLiveActivity()
         if accelerationState == .waitingForMovement || accelerationState == .timing {
-            resetAccelerationTest()
+            interruptAccelerationTestForGPSIssue()
         }
-        accelerationInterruptedForGPS = false
         configureBackgroundLocationUpdates(active: false)
         locationManager.stopUpdatingLocation()
         persistActiveDrive(force: true)
@@ -668,7 +706,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 elapsedSeconds += max(0, finishedAt.timeIntervalSince(sessionStartedAt))
             }
             sessionStartedAt = nil
-            isSessionActive = false
+            withSession { $0.pauseDrive() }
             updateIdleTimerState()
             stopGPSFreshnessMonitoring()
             hasGPSFix = false
@@ -678,6 +716,9 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             previousLocation = nil
             configureBackgroundLocationUpdates(active: false)
             locationManager.stopUpdatingLocation()
+            if accelerationState == .waitingForMovement || accelerationState == .timing {
+                interruptAccelerationTestForGPSIssue()
+            }
             updateOverspeedWarning(triggerHaptic: false)
         }
 
@@ -688,15 +729,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let duration = elapsedTime(at: finishedAt)
         guard duration > 0 else {
             endDriveLiveActivity(at: finishedAt)
-            resetSession()
-            return
-        }
-
-        if isAccelerationTest {
-            isAccelerationTest = false
-            isFinishingSession = false
-            endDriveLiveActivity(at: finishedAt)
-            resetSession()
+            clearSessionState()
             return
         }
 
@@ -713,18 +746,18 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             routeCoordinates: routeCoordinates.count >= 2 ? routeCoordinates : [],
             interruptionGaps: interruptionGaps
         )
-        isFinishingSession = true
+        guard withSession({ $0.beginFinishingDrive() }) else { return }
         updateDriveLiveActivity(at: finishedAt, allowRequest: false)
         persistActiveDrive(force: true)
         DriveHistoryStore.shared.add(drive) { [weak self] errorMessage in
             guard let self, self.hasUnfinishedSession else { return }
-            self.isFinishingSession = false
-            guard let errorMessage else {
-                self.endDriveLiveActivity(at: finishedAt)
-                self.resetSession()
+            if let errorMessage {
+                self.withSession { $0.failFinishingDrive() }
+                self.drivePersistenceErrorMessage = "Completed drive couldn't be saved. \(errorMessage)"
                 return
             }
-            self.drivePersistenceErrorMessage = "Completed drive couldn't be saved. \(errorMessage)"
+            self.endDriveLiveActivity(at: finishedAt)
+            self.clearSessionState()
         }
     }
 
@@ -733,28 +766,31 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         if hasUnfinishedSession {
             endDriveLiveActivity(at: .now)
         }
-        if isSessionActive {
+        clearSessionState()
+    }
+
+    private func clearSessionState() {
+        let hadDriveDraft = hasUnfinishedSession
+        if isGPSStreaming {
             configureBackgroundLocationUpdates(active: false)
             locationManager.stopUpdatingLocation()
         }
-        pendingSessionStart = false
-        isSessionActive = false
+        withSession { $0.reset() }
         updateIdleTimerState()
         stopGPSFreshnessMonitoring()
-        hasUnfinishedSession = false
-        isAwaitingDriveRecoveryDecision = false
         showDriveRecoveryChoice = false
+        lastSnapshotWriteAt = .distantPast
         driveID = nil
         lastProcessedLocationTimestamp = nil
         routeSegmentIndex = 0
         interruptionGaps.removeAll()
         pendingGapStartAt = nil
-        ActiveDriveStore.shared.clear { [weak self] errorMessage in
-            guard let errorMessage else { return }
-            self?.drivePersistenceErrorMessage = "Active drive data couldn't be cleared. \(errorMessage)"
+        if hadDriveDraft {
+            ActiveDriveStore.shared.clear { [weak self] errorMessage in
+                guard let errorMessage else { return }
+                self?.drivePersistenceErrorMessage = "Active drive data couldn't be cleared. \(errorMessage)"
+            }
         }
-        isFinishingSession = false
-        lastSnapshotWriteAt = .distantPast
         if accelerationState == .waitingForMovement || accelerationState == .timing {
             resetAccelerationTest()
         }
@@ -800,36 +836,37 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             previousLocation = nil
             interruptAccelerationTestForGPSIssue()
 
-            if isSessionActive {
+            switch session.phase {
+            case .active(.drive):
                 let interruptionAt = Date()
                 if let sessionStartedAt {
                     elapsedSeconds += max(0, interruptionAt.timeIntervalSince(sessionStartedAt))
                 }
                 sessionStartedAt = nil
-                isSessionActive = false
+                withSession { $0.interruptActiveDrive() }
                 updateIdleTimerState()
                 stopGPSFreshnessMonitoring()
                 pendingGapStartAt = pendingGapStartAt ?? lastProcessedLocationTimestamp ?? interruptionAt
                 configureBackgroundLocationUpdates(active: false)
                 locationManager.stopUpdatingLocation()
-                isAwaitingDriveRecoveryDecision = hasUnfinishedSession
                 persistActiveDrive(force: true)
                 updateDriveLiveActivity(at: interruptionAt)
-                if hasUnfinishedSession {
-                    showLocationAlert = true
-                }
+                showLocationAlert = true
+            case .active(.accelerationTest):
+                resetSession()
+                showLocationAlert = true
+            default:
+                break
             }
             updateOverspeedWarning(triggerHaptic: false)
         }
-        if pendingSessionStart {
+        if let origin = session.authorizationOrigin {
             switch authorizationStatus {
             case .authorizedAlways, .authorizedWhenInUse:
-                pendingSessionStart = false
-                beginSession()
+                beginSession(origin: origin)
             case .denied, .restricted:
-                pendingSessionStart = false
-                pendingAccelerationArm = false
-                accelerationState = .ready
+                withSession { $0.authorizationDenied() }
+                resetAccelerationTest()
                 showLocationAlert = true
             default:
                 break
@@ -838,7 +875,8 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard isSessionActive else { return }
+        guard isGPSStreaming else { return }
+        let isDriveRecording = session.isDriveActive
         let receivedAt = Date()
         var receivedValidLocation = false
         var wasFirstFix = !hasGPSFix
@@ -852,13 +890,15 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 continue
             }
 
-            if pendingGapStartAt == nil,
-               let previousLocation,
-               location.timestamp.timeIntervalSince(previousLocation.timestamp) > gpsFixStaleAfter {
-                pendingGapStartAt = lastProcessedLocationTimestamp ?? previousLocation.timestamp
-            }
-            if pendingGapStartAt != nil {
-                completePendingGap(at: location.timestamp)
+            if isDriveRecording {
+                if pendingGapStartAt == nil,
+                   let previousLocation,
+                   location.timestamp.timeIntervalSince(previousLocation.timestamp) > gpsFixStaleAfter {
+                    pendingGapStartAt = lastProcessedLocationTimestamp ?? previousLocation.timestamp
+                }
+                if pendingGapStartAt != nil {
+                    completePendingGap(at: location.timestamp)
+                }
             }
             lastProcessedLocationTimestamp = location.timestamp
             receivedValidLocation = true
@@ -869,7 +909,9 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             if locationUpdateFailed { locationUpdateFailed = false }
             if gpsDataQualityIssue != nil { gpsDataQualityIssue = nil }
             lastValidLocation = location
-            recordRoutePoint(location)
+            if isDriveRecording {
+                recordRoutePoint(location)
+            }
 
             let measuredSpeed: Double
             if location.speed >= 0 {
@@ -880,11 +922,13 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             }
             rawSpeedKmh = measuredSpeed
             _ = speedSmoother.update(rawSpeedKmh: measuredSpeed)
-            rawTopSpeedKmh = max(rawTopSpeedKmh, measuredSpeed)
+            if isDriveRecording {
+                rawTopSpeedKmh = max(rawTopSpeedKmh, measuredSpeed)
+            }
             updateAccelerationTest(speedKmh: measuredSpeed, at: location.timestamp)
             updateOverspeedWarning(triggerHaptic: true)
 
-            if let previousLocation {
+            if isDriveRecording, let previousLocation {
                 let distance = location.distance(from: previousLocation)
                 let timeDelta = location.timestamp.timeIntervalSince(previousLocation.timestamp)
                 if timeDelta > 0 && timeDelta <= gpsFixStaleAfter {
@@ -905,8 +949,10 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             scheduleUIMetricsPublish(immediate: shouldPublishImmediately)
             wasFirstFix = false
             startGPSFreshnessMonitoring()
-            persistActiveDrive(force: false)
-            updateDriveLiveActivity(at: receivedAt)
+            if isDriveRecording {
+                persistActiveDrive(force: false)
+                updateDriveLiveActivity(at: receivedAt)
+            }
         }
     }
 
@@ -938,7 +984,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     private func updateOverspeedWarning(triggerHaptic: Bool) {
-        let shouldWarn = isSessionActive && hasCurrentGPSFix && overspeedWarningEnabled && rawSpeedKmh >= overspeedThresholdKmh
+        let shouldWarn = isGPSStreaming && hasCurrentGPSFix && overspeedWarningEnabled && rawSpeedKmh >= overspeedThresholdKmh
         guard shouldWarn != isOverspeedWarningActive else { return }
         isOverspeedWarningActive = shouldWarn
         if shouldWarn && triggerHaptic {
@@ -950,7 +996,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     private func startGPSFreshnessMonitoring() {
         stopGPSFreshnessMonitoring()
-        guard isSessionActive, let lastValidGPSFixAt else { return }
+        guard isGPSStreaming, let lastValidGPSFixAt else { return }
         let expiresAt = lastValidGPSFixAt.addingTimeInterval(gpsFixStaleAfter)
         let delay = max(0.01, expiresAt.timeIntervalSinceNow)
         gpsFreshnessTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
@@ -966,7 +1012,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     private func refreshGPSFreshness() {
-        guard isSessionActive,
+        guard isGPSStreaming,
               hasGPSFix,
               let lastValidGPSFixAt else {
             stopGPSFreshnessMonitoring()
@@ -981,15 +1027,17 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     private func expireGPSFix(at date: Date) {
-        guard isSessionActive, hasGPSFix else { return }
+        guard isGPSStreaming, hasGPSFix else { return }
         stopGPSFreshnessMonitoring()
         hasGPSFix = false
         resetDisplayedSpeedImmediate()
         gpsDataQualityIssue = nil
-        pendingGapStartAt = pendingGapStartAt
-            ?? lastProcessedLocationTimestamp
-            ?? lastValidGPSFixAt
-            ?? date
+        if session.isDriveActive {
+            pendingGapStartAt = pendingGapStartAt
+                ?? lastProcessedLocationTimestamp
+                ?? lastValidGPSFixAt
+                ?? date
+        }
         previousLocation = nil
         interruptAccelerationTestForGPSIssue()
         persistActiveDrive(force: true)
@@ -999,7 +1047,6 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     private func interruptAccelerationTestForGPSIssue() {
         guard accelerationState == .waitingForMovement || accelerationState == .timing else { return }
-        pendingAccelerationArm = false
         canBeginAccelerationRun = false
         accelerationRunStartedAt = nil
         accelerationResult = nil
@@ -1008,9 +1055,17 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         accelerationInterruptedForGPS = true
     }
 
-    private func beginSession() {
-        guard !isSessionActive else { return }
-        let sessionResumedAt = Date()
+    private func beginSession(origin: SessionOrigin) {
+        guard let outcome = withSession({ $0.begin(origin) }) else { return }
+        switch origin {
+        case .drive:
+            beginDriveSession(isResuming: outcome == .resumedDrive)
+        case .accelerationTest:
+            beginTestSession()
+        }
+    }
+
+    private func resetGPSBeforeSessionStart() {
         hasGPSFix = false
         lastValidGPSFixAt = nil
         locationUpdateFailed = false
@@ -1018,18 +1073,19 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         rawHorizontalAccuracy = -1
         horizontalAccuracy = -1
         resetDisplayedSpeedImmediate()
-        if pendingAccelerationArm {
-            pendingAccelerationArm = false
-            accelerationState = .waitingForMovement
-            canBeginAccelerationRun = false
-        }
+        previousLocation = nil
+        stopGPSFreshnessMonitoring()
+    }
+
+    private func beginDriveSession(isResuming: Bool) {
+        let sessionResumedAt = Date()
+        resetGPSBeforeSessionStart()
         if let pausedStartedAt {
             rawPausedSeconds += max(0, sessionResumedAt.timeIntervalSince(pausedStartedAt))
             self.pausedStartedAt = nil
             pausedSeconds = rawPausedSeconds
         }
-        if !hasUnfinishedSession {
-            hasUnfinishedSession = true
+        if !isResuming {
             driveStartedAt = sessionResumedAt
             driveID = UUID()
             lastProcessedLocationTimestamp = nil
@@ -1043,16 +1099,24 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             pausedSeconds = 0
             routeCoordinates.removeAll(keepingCapacity: true)
         }
-        isAwaitingDriveRecoveryDecision = false
-        isSessionActive = true
+        showDriveRecoveryChoice = false
         updateIdleTimerState()
         sessionStartedAt = sessionResumedAt
-        previousLocation = nil
         startGPSFreshnessMonitoring()
         configureBackgroundLocationUpdates(active: true)
         locationManager.startUpdatingLocation()
         persistActiveDrive(force: true)
         updateDriveLiveActivity(at: sessionResumedAt)
+    }
+
+    /// GPS-only session for an acceleration test: no drive draft, journal, live
+    /// activity, background updates, or saved record.
+    private func beginTestSession() {
+        resetGPSBeforeSessionStart()
+        updateIdleTimerState()
+        startGPSFreshnessMonitoring()
+        configureBackgroundLocationUpdates(active: false)
+        locationManager.startUpdatingLocation()
     }
 
     private func completePendingGap(at end: Date) {
@@ -1136,10 +1200,17 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         for name in names {
             let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    self?.updateIdleTimerState()
-                    if self?.hasUnfinishedSession == true {
-                        self?.persistActiveDrive(force: true)
-                    } else {
+                    guard let self else { return }
+                    // A test-only session must never keep GPS alive in the background.
+                    if name == UIApplication.didEnterBackgroundNotification
+                        || name == UIApplication.willTerminateNotification,
+                       self.session.isTestSessionActive {
+                        self.endAccelerationTest()
+                    }
+                    self.updateIdleTimerState()
+                    if self.hasUnfinishedSession {
+                        self.persistActiveDrive(force: true)
+                    } else if !self.isGPSStreaming {
                         ActiveDriveStore.shared.flush()
                     }
                 }
@@ -1229,7 +1300,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 return
             }
 
-            self.hasUnfinishedSession = true
+            self.withSession { $0.restoreDriveForRecovery() }
             self.driveID = snapshot.sessionID ?? UUID()
             self.driveStartedAt = snapshot.startedAt
             self.elapsedSeconds = snapshot.elapsedSeconds
@@ -1251,7 +1322,6 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             self.previousLocation = nil
             self.lastValidLocation = nil
             self.lastSnapshotWriteAt = snapshot.updatedAt
-            self.isAwaitingDriveRecoveryDecision = true
             self.showDriveRecoveryChoice = true
             self.isDriveStorageLoading = false
             DriveLiveActivityController.shared.reconcile(
@@ -1301,8 +1371,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     func simulateSessionStartForTesting(at date: Date = .now) {
         driveID = UUID()
         driveStartedAt = date
-        hasUnfinishedSession = true
-        isSessionActive = true
+        withSession { _ = $0.begin(.drive) }
         sessionStartedAt = date
         pausedStartedAt = nil
         rawMovingSeconds = 0
@@ -1325,7 +1394,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         sessionStartedAt = nil
         pausedStartedAt = date
         pendingGapStartAt = pendingGapStartAt ?? lastProcessedLocationTimestamp ?? date
-        isSessionActive = false
+        withSession { $0.pauseDrive() }
         hasGPSFix = false
         lastValidGPSFixAt = nil
         previousLocation = nil
@@ -1339,7 +1408,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             self.pausedStartedAt = nil
             pausedSeconds = rawPausedSeconds
         }
-        isSessionActive = true
+        withSession { _ = $0.begin(.drive) }
         sessionStartedAt = date
         previousLocation = nil
     }

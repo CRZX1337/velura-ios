@@ -41,6 +41,12 @@ struct AccelerationTestView: View {
                         resultCard(isCompact: stackedTargets)
                         bestTimeCard
                         actionButtons
+                        Text("Test runs use GPS only and are not saved as drives.")
+                            .modifier(AdaptiveFont(size: 12, weight: .medium))
+                            .foregroundStyle(SpeedometerStyle.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 8)
                         if !model.accelerationAttempts.isEmpty {
                             attemptHistory
                                 .transition(VeluraMotion.transition(.opacity.combined(with: .move(edge: .bottom)), reduceMotion: reduceMotion))

@@ -273,12 +273,18 @@ struct ContentView: View {
         } message: {
             Text("Your top speed, distance and drive time will be cleared.")
         }
-        .sheet(isPresented: $showsAccelerationTest) {
+        .sheet(
+            isPresented: $showsAccelerationTest,
+            onDismiss: { model.endAccelerationTest() }
+        ) {
             NavigationStack {
                 AccelerationTestView(model: model)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("Done") { showsAccelerationTest = false }
+                            Button("Done") {
+                                model.endAccelerationTest()
+                                showsAccelerationTest = false
+                            }
                         }
                     }
             }
