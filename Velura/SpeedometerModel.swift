@@ -74,6 +74,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published private(set) var displaySpeedKmh = 0.0
     @Published private(set) var topSpeedKmh = 0.0
     @Published private(set) var distanceKm = 0.0
+    @Published private(set) var routePointCount = 0
     @Published private(set) var elapsedSeconds = 0.0
     @Published private(set) var movingSeconds = 0.0
     @Published private(set) var pausedSeconds = 0.0
@@ -105,19 +106,18 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private var gpsFreshnessTimer: Timer?
     private var session = DriveSessionMachine()
     private var accelerationTiming = AccelerationTimingMachine()
+    private var recorder = DriveSessionRecorder(
+        configuration: .init(maximumSampleGap: GPSLocationFilter.freshnessWindow)
+    )
     private var previousLocation: CLLocation?
     private var lastValidLocation: CLLocation?
     private var lastValidLocationMonotonicAt: TimeInterval?
-    @Published private(set) var routeCoordinates: [DriveRoutePoint] = []
+    private var lastAcceptedLocationTimestamp: Date?
+    var routeCoordinates: [DriveRoutePoint] { recorder.routeCoordinates }
     private var sessionStartedAt: Date?
     private var pausedStartedAt: Date?
     private var driveStartedAt: Date?
     private var driveID: UUID?
-    private var lastProcessedLocationTimestamp: Date?
-    private var routeSegmentIndex = 0
-    private var interruptionGaps: [DriveInterruptionGap] = []
-    private var pendingGapStartAt: Date?
-    private let movingSpeedThresholdKmh = 3.0
     private var overspeedWarningEnabled = false
     private var overspeedThresholdKmh = 100.0
     private var keepScreenAwakeEnabled = true
@@ -126,9 +126,9 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     // Decoupled UI-publishing state so high-rate GPS fixes don't re-render SwiftUI every sample.
     private var rawSpeedKmh = 0.0
-    private var rawTopSpeedKmh = 0.0
-    private var rawDistanceKm = 0.0
-    private var rawMovingSeconds = 0.0
+    private var rawTopSpeedKmh: Double { recorder.topSpeedKmh }
+    private var rawDistanceKm: Double { recorder.distanceKm }
+    private var rawMovingSeconds: TimeInterval { recorder.movingSeconds }
     private var rawPausedSeconds = 0.0
     private var rawHorizontalAccuracy: CLLocationAccuracy = -1
     private var speedSmoother = SpeedDisplaySmoother()
@@ -290,15 +290,14 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func averageSpeedKmh(at date: Date = .now) -> Double {
-        let elapsed = elapsedTime(at: date)
-        guard elapsed > 0, rawDistanceKm > 0 else { return 0 }
-        return rawDistanceKm / (elapsed / 3_600)
+        DriveMetrics.totalAverageSpeedKmh(distanceKm: rawDistanceKm, duration: elapsedTime(at: date))
     }
 
     func averageMovingSpeedKmh(at date: Date = .now) -> Double {
-        let moving = movingTime(at: date)
-        guard moving > 0, rawDistanceKm > 0 else { return 0 }
-        return rawDistanceKm / (moving / 3_600)
+        DriveMetrics.movingAverageSpeedKmh(
+            distanceKm: rawDistanceKm,
+            movingDuration: movingTime(at: date)
+        ) ?? 0
     }
 
     func currentCoordinate() -> CLLocationCoordinate2D? {
@@ -376,7 +375,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     var driveRecoveryMessage: String {
-        let checkpoint = (pendingGapStartAt ?? driveStartedAt ?? .now)
+        let checkpoint = (recorder.pendingGapStartAt ?? driveStartedAt ?? .now)
             .formatted(date: .abbreviated, time: .shortened)
         return "Velura found an unfinished drive. Last saved checkpoint: \(checkpoint). No new location data has been recorded since. Resume to continue in a separate route segment, or end the drive to save only its recorded portion; missing time, speed, distance, and route points will not be estimated."
     }
@@ -720,7 +719,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         }
         sessionStartedAt = nil
         pausedStartedAt = pausedAt
-        pendingGapStartAt = pendingGapStartAt ?? lastProcessedLocationTimestamp ?? pausedAt
+        recorder.beginGap(at: pausedAt)
         withSession { $0.pauseDrive() }
         updateIdleTimerState()
         stopGPSFreshnessMonitoring()
@@ -770,7 +769,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         }
 
         if let lastValidLocation {
-            recordRoutePoint(lastValidLocation, force: true)
+            appendAcceptedRoutePoint(lastValidLocation, force: true)
         }
         completePendingGap(at: finishedAt)
         let duration = elapsedTime(at: finishedAt)
@@ -780,18 +779,12 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             return
         }
 
-        let recordedMoving = min(rawMovingSeconds, duration)
         let recordedPaused = rawPausedSeconds > 0 ? rawPausedSeconds : nil
-        let drive = DriveRecord(
+        let drive = recorder.makeDriveRecord(
             id: driveID ?? UUID(),
             date: driveStartedAt ?? finishedAt,
             duration: duration,
-            movingDuration: recordedMoving > 0 ? recordedMoving : nil,
-            pausedDuration: recordedPaused,
-            distanceKm: rawDistanceKm,
-            topSpeedKmh: rawTopSpeedKmh,
-            routeCoordinates: routeCoordinates.count >= 2 ? routeCoordinates : [],
-            interruptionGaps: interruptionGaps
+            pausedDuration: recordedPaused
         )
         guard withSession({ $0.beginFinishingDrive() }) else { return }
         updateDriveLiveActivity(at: finishedAt, allowRequest: false)
@@ -828,10 +821,9 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         showDriveRecoveryChoice = false
         lastSnapshotWriteAt = .distantPast
         driveID = nil
-        lastProcessedLocationTimestamp = nil
-        routeSegmentIndex = 0
-        interruptionGaps.removeAll()
-        pendingGapStartAt = nil
+        lastAcceptedLocationTimestamp = nil
+        recorder.reset()
+        routePointCount = 0
         if hadDriveDraft {
             ActiveDriveStore.shared.clear { [weak self] errorMessage in
                 guard let errorMessage else { return }
@@ -848,11 +840,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         previousLocation = nil
         lastValidLocation = nil
         lastValidLocationMonotonicAt = nil
-        routeCoordinates.removeAll()
         rawSpeedKmh = 0
-        rawTopSpeedKmh = 0
-        rawDistanceKm = 0
-        rawMovingSeconds = 0
         rawPausedSeconds = 0
         rawHorizontalAccuracy = -1
         speedSmoother.reset()
@@ -894,7 +882,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
                 withSession { $0.interruptActiveDrive() }
                 updateIdleTimerState()
                 stopGPSFreshnessMonitoring()
-                pendingGapStartAt = pendingGapStartAt ?? lastProcessedLocationTimestamp ?? interruptionAt
+                recorder.beginGap(at: interruptionAt)
                 configureBackgroundLocationUpdates(active: false)
                 locationManager.stopUpdatingLocation()
                 persistActiveDrive(force: true)
@@ -936,7 +924,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         )
 
         for (index, location) in sortedLocations.enumerated() {
-            guard lastProcessedLocationTimestamp.map({ location.timestamp > $0 }) ?? true else { continue }
+            guard lastAcceptedLocationTimestamp.map({ location.timestamp > $0 }) ?? true else { continue }
             let sampleMonotonicTime = sampleMonotonicTimes[index]
 
             if let issue = filter.issue(for: location, receivedAt: receivedAt, previousLocation: previousLocation) {
@@ -945,16 +933,9 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             }
 
             if isDriveRecording {
-                if pendingGapStartAt == nil,
-                   let previousLocation,
-                   location.timestamp.timeIntervalSince(previousLocation.timestamp) > gpsFixStaleAfter {
-                    pendingGapStartAt = lastProcessedLocationTimestamp ?? previousLocation.timestamp
-                }
-                if pendingGapStartAt != nil {
-                    completePendingGap(at: location.timestamp)
-                }
+                recordAcceptedDriveSample(from: location)
             }
-            lastProcessedLocationTimestamp = location.timestamp
+            lastAcceptedLocationTimestamp = location.timestamp
             receivedValidLocation = true
 
             rawHorizontalAccuracy = location.horizontalAccuracy
@@ -964,9 +945,6 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             if gpsDataQualityIssue != nil { gpsDataQualityIssue = nil }
             lastValidLocation = location
             lastValidLocationMonotonicAt = sampleMonotonicTime
-            if isDriveRecording {
-                recordRoutePoint(location)
-            }
 
             let measuredSpeed: Double
             if location.speed >= 0 {
@@ -977,27 +955,12 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             }
             rawSpeedKmh = measuredSpeed
             _ = speedSmoother.update(rawSpeedKmh: measuredSpeed)
-            if isDriveRecording {
-                rawTopSpeedKmh = max(rawTopSpeedKmh, measuredSpeed)
-            }
             updateAccelerationTest(
                 speedKmh: measuredSpeed,
                 speedAccuracy: location.speedAccuracy,
                 atMonotonic: sampleMonotonicTime
             )
             updateOverspeedWarning(triggerHaptic: true)
-
-            if isDriveRecording, let previousLocation {
-                let distance = location.distance(from: previousLocation)
-                let timeDelta = location.timestamp.timeIntervalSince(previousLocation.timestamp)
-                if timeDelta > 0 && timeDelta <= gpsFixStaleAfter {
-                    rawDistanceKm += distance / 1_000
-                    let segmentImpliedSpeedKmh = (distance / timeDelta) * 3.6
-                    if measuredSpeed >= movingSpeedThresholdKmh || segmentImpliedSpeedKmh >= movingSpeedThresholdKmh {
-                        rawMovingSeconds += timeDelta
-                    }
-                }
-            }
             previousLocation = location
         }
 
@@ -1023,7 +986,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         locationUpdateFailed = authorizationStatus != .denied && authorizationStatus != .restricted
         interruptAccelerationTestForGPSIssue()
         if isSessionActive {
-            pendingGapStartAt = pendingGapStartAt ?? lastProcessedLocationTimestamp ?? Date()
+            recorder.beginGap(at: Date())
             persistActiveDrive(force: true)
         }
         updateDriveLiveActivity()
@@ -1092,10 +1055,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         resetDisplayedSpeedImmediate()
         gpsDataQualityIssue = nil
         if session.isDriveActive {
-            pendingGapStartAt = pendingGapStartAt
-                ?? lastProcessedLocationTimestamp
-                ?? lastValidGPSFixAt
-                ?? date
+            recorder.beginGap(at: lastValidGPSFixAt ?? date)
         }
         previousLocation = nil
         interruptAccelerationTestForGPSIssue()
@@ -1146,16 +1106,13 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         if !isResuming {
             driveStartedAt = sessionResumedAt
             driveID = UUID()
-            lastProcessedLocationTimestamp = nil
-            routeSegmentIndex = 0
-            interruptionGaps.removeAll()
-            pendingGapStartAt = nil
+            lastAcceptedLocationTimestamp = nil
+            recorder.reset()
+            routePointCount = 0
             lastValidLocation = nil
-            rawMovingSeconds = 0
             rawPausedSeconds = 0
             movingSeconds = 0
             pausedSeconds = 0
-            routeCoordinates.removeAll(keepingCapacity: true)
         }
         showDriveRecoveryChoice = false
         updateIdleTimerState()
@@ -1177,64 +1134,53 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         locationManager.startUpdatingLocation()
     }
 
-    private func completePendingGap(at end: Date) {
-        guard let start = pendingGapStartAt else { return }
-        pendingGapStartAt = nil
+    @discardableResult
+    private func completePendingGap(at end: Date) -> Bool {
         previousLocation = nil
-        guard end > start else { return }
-        interruptionGaps.append(DriveInterruptionGap(startAt: start, endAt: end))
-        routeSegmentIndex += 1
+        return recorder.completePendingGap(at: end)
     }
 
-    private func recordRoutePoint(_ location: CLLocation, force: Bool = false) {
-        guard CLLocationCoordinate2DIsValid(location.coordinate),
-              location.horizontalAccuracy.isFinite,
-              location.horizontalAccuracy >= 0,
-              location.horizontalAccuracy <= 35 else { return }
-
-        if let lastPoint = routeCoordinates.last, lastPoint.segmentIndex == routeSegmentIndex {
-            let previous = CLLocation(latitude: lastPoint.latitude, longitude: lastPoint.longitude)
-            let distance = location.distance(from: previous)
-            let timeSinceLastPoint = location.timestamp.timeIntervalSince(lastPoint.timestamp)
-            if distance < 2 || (!force && distance < 8 && timeSinceLastPoint < 8) { return }
-        }
-
-        let recordedSpeedKmh: Double? = (location.speed.isFinite && location.speed >= 0)
-            ? max(0, location.speed * 3.6)
+    private func recordingSample(from location: CLLocation) -> DriveRecordingSample {
+        let speedKmh: Double? = (location.speed.isFinite && location.speed >= 0)
+            ? location.speed * 3.6
             : nil
-        let validAltitude: Double?
-        let validVerticalAccuracy: Double?
-        if location.verticalAccuracy.isFinite,
-           location.verticalAccuracy >= 0,
-           location.verticalAccuracy <= 25,
-           location.altitude.isFinite {
-            validAltitude = location.altitude
-            validVerticalAccuracy = location.verticalAccuracy
-        } else {
-            validAltitude = nil
-            validVerticalAccuracy = nil
-        }
-
-        let point = DriveRoutePoint(
+        return DriveRecordingSample(
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude,
             timestamp: location.timestamp,
-            segmentIndex: routeSegmentIndex,
-            speedKmh: recordedSpeedKmh,
-            altitudeMeters: validAltitude,
-            verticalAccuracy: validVerticalAccuracy
+            horizontalAccuracy: location.horizontalAccuracy,
+            speedKmh: speedKmh,
+            altitudeMeters: location.altitude.isFinite ? location.altitude : nil,
+            verticalAccuracy: location.verticalAccuracy.isFinite ? location.verticalAccuracy : nil
         )
-        routeCoordinates.append(point)
-        if hasUnfinishedSession, let driveID {
-            ActiveDriveStore.shared.appendRoutePoint(
-                sessionID: driveID,
-                index: routeCoordinates.count - 1,
-                point: point,
-                forceFlush: force
-            ) { [weak self] errorMessage in
-                guard let errorMessage else { return }
-                self?.drivePersistenceErrorMessage = "Active route couldn't be saved. \(errorMessage)"
-            }
+    }
+
+    private func recordAcceptedDriveSample(from location: CLLocation) {
+        let outcome = recorder.record(recordingSample(from: location))
+        guard let point = outcome.appendedRoutePoint else { return }
+        routePointCount = recorder.routeCoordinates.count
+        persistRoutePoint(point, forceFlush: false)
+    }
+
+    private func appendAcceptedRoutePoint(_ location: CLLocation, force: Bool) {
+        guard let point = recorder.appendRoutePoint(
+            recordingSample(from: location),
+            force: force
+        ) else { return }
+        routePointCount = recorder.routeCoordinates.count
+        persistRoutePoint(point, forceFlush: force)
+    }
+
+    private func persistRoutePoint(_ point: DriveRoutePoint, forceFlush: Bool) {
+        guard hasUnfinishedSession, let driveID else { return }
+        ActiveDriveStore.shared.appendRoutePoint(
+            sessionID: driveID,
+            index: recorder.routeCoordinates.count - 1,
+            point: point,
+            forceFlush: forceFlush
+        ) { [weak self] errorMessage in
+            guard let errorMessage else { return }
+            self?.drivePersistenceErrorMessage = "Active route couldn't be saved. \(errorMessage)"
         }
     }
 
@@ -1296,20 +1242,12 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         let now = Date()
         guard force || now.timeIntervalSince(lastSnapshotWriteAt) >= 2 else { return }
         lastSnapshotWriteAt = now
-        let metadata = ActiveDriveMetadata(
+        let metadata = recorder.makeActiveDriveMetadata(
             sessionID: driveID,
             startedAt: driveStartedAt,
             elapsedSeconds: elapsedTime(at: now),
-            movingSeconds: rawMovingSeconds,
             pausedSeconds: pausedTime(at: now),
-            distanceKm: rawDistanceKm,
-            topSpeedKmh: rawTopSpeedKmh,
-            routePointCount: routeCoordinates.count,
-            updatedAt: now,
-            lastLocationAt: lastProcessedLocationTimestamp,
-            routeSegmentIndex: routeSegmentIndex,
-            interruptionGaps: interruptionGaps,
-            pendingGapStartAt: pendingGapStartAt
+            updatedAt: now
         )
         ActiveDriveStore.shared.save(metadata) { [weak self] errorMessage in
             guard let errorMessage else { return }
@@ -1362,21 +1300,14 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             self.driveID = snapshot.sessionID ?? UUID()
             self.driveStartedAt = snapshot.startedAt
             self.elapsedSeconds = snapshot.elapsedSeconds
-            self.rawMovingSeconds = snapshot.movingSeconds
+            self.recorder.restore(from: snapshot)
+            self.routePointCount = self.recorder.routeCoordinates.count
+            self.lastAcceptedLocationTimestamp = self.recorder.lastProcessedLocationTimestamp
             self.rawPausedSeconds = snapshot.pausedSeconds
-            self.movingSeconds = snapshot.movingSeconds
+            self.movingSeconds = self.recorder.movingSeconds
             self.pausedSeconds = snapshot.pausedSeconds
-            self.rawDistanceKm = snapshot.distanceKm
-            self.rawTopSpeedKmh = snapshot.topSpeedKmh
-            self.distanceKm = snapshot.distanceKm
-            self.topSpeedKmh = snapshot.topSpeedKmh
-            self.routeCoordinates = snapshot.routeCoordinates
-            self.lastProcessedLocationTimestamp = snapshot.lastLocationAt ?? snapshot.routeCoordinates.last?.timestamp
-            self.routeSegmentIndex = max(snapshot.routeSegmentIndex, snapshot.routeCoordinates.map(\.segmentIndex).max() ?? 0)
-            self.interruptionGaps = snapshot.interruptionGaps
-            self.pendingGapStartAt = snapshot.pendingGapStartAt
-                ?? self.lastProcessedLocationTimestamp
-                ?? snapshot.updatedAt
+            self.distanceKm = self.recorder.distanceKm
+            self.topSpeedKmh = self.recorder.topSpeedKmh
             self.previousLocation = nil
             self.lastValidLocation = nil
             self.lastSnapshotWriteAt = snapshot.updatedAt
@@ -1434,10 +1365,10 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         withSession { _ = $0.begin(.drive) }
         sessionStartedAt = date
         pausedStartedAt = nil
-        rawMovingSeconds = 0
+        lastAcceptedLocationTimestamp = nil
+        recorder.reset()
+        routePointCount = 0
         rawPausedSeconds = 0
-        rawDistanceKm = 0
-        rawTopSpeedKmh = 0
     }
 
     func simulateLocationSampleForTesting(_ location: CLLocation, receivedAt: Date) {
@@ -1453,7 +1384,7 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         }
         sessionStartedAt = nil
         pausedStartedAt = date
-        pendingGapStartAt = pendingGapStartAt ?? lastProcessedLocationTimestamp ?? date
+        recorder.beginGap(at: date)
         withSession { $0.pauseDrive() }
         hasGPSFix = false
         lastValidGPSFixAt = nil

@@ -302,9 +302,19 @@ struct DriveRecord: Codable, Identifiable, Equatable {
     var routeCoordinates: [DriveRoutePoint]
     var interruptionGaps: [DriveInterruptionGap]
 
+    /// Distance over elapsed duration, including pauses.
     var averageSpeedKmh: Double {
-        guard duration > 0, distanceKm > 0 else { return 0 }
-        return distanceKm / (duration / 3_600)
+        totalAverageSpeedKmh
+    }
+
+    var totalAverageSpeedKmh: Double {
+        DriveMetrics.totalAverageSpeedKmh(distanceKm: distanceKm, duration: duration)
+    }
+
+    /// Distance over moving duration, excluding pauses. Nil for legacy drives
+    /// that were recorded before moving duration existed.
+    var movingAverageSpeedKmh: Double? {
+        DriveMetrics.movingAverageSpeedKmh(distanceKm: distanceKm, movingDuration: movingDuration)
     }
 
     init(

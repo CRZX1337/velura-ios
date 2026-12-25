@@ -128,7 +128,9 @@ struct PortableLogicTests {
         #expect(weekSummary.totalDistanceKm == 90)
         #expect(weekSummary.totalDuration == 5_400)
         #expect(weekSummary.movingDuration == 4_500)
+        #expect(weekSummary.hasMovingDurationData)
         #expect(abs(weekSummary.averageSpeedKmh - 60) < 0.01)
+        #expect(abs((weekSummary.movingAverageSpeedKmh ?? 0) - 72) < 0.01)
         #expect(weekSummary.topSpeedKmh == 130)
         #expect(weekSummary.elevationGainMeters == 20)
         #expect(weekSummary.elevationLossMeters == 10)
@@ -160,6 +162,177 @@ struct PortableLogicTests {
         #expect(decoded.routeCoordinates.first?.speedKmh == nil)
         #expect(decoded.routeCoordinates.first?.altitudeMeters == nil)
         #expect(abs(decoded.averageSpeedKmh - 72) < 0.01)
+        #expect(decoded.movingAverageSpeedKmh == nil)
+    }
+
+    @Test func distinguishesTotalAndMovingAveragesForMixedLegacyHistory() {
+        // New drive: 30 km in 1,500 s moving (36 min) and 1,800 s elapsed (30 min).
+        let newDrive = DriveRecord(
+            date: Date(timeIntervalSince1970: 2_000),
+            duration: 1_800,
+            movingDuration: 1_500,
+            distanceKm: 30,
+            topSpeedKmh: 110
+        )
+        // Legacy drive without movingDuration: 15 km in 1,200 s elapsed.
+        let legacyDrive = DriveRecord(
+            date: Date(timeIntervalSince1970: 1_000),
+            duration: 1_200,
+            distanceKm: 15,
+            topSpeedKmh: 80
+        )
+
+        #expect(abs(newDrive.averageSpeedKmh - 60) < 0.01)
+        #expect(abs((newDrive.movingAverageSpeedKmh ?? 0) - 72) < 0.01)
+        #expect(abs(legacyDrive.averageSpeedKmh - 45) < 0.01)
+        #expect(legacyDrive.movingAverageSpeedKmh == nil)
+
+        let summary = DrivingInsightsCalculator.summarize(drives: [newDrive, legacyDrive])
+        // Total average: 45 km / 3,000 s = 54 km/h.
+        #expect(abs(summary.averageSpeedKmh - 54) < 0.01)
+        // Moving average only uses the drive that recorded moving time:
+        // 30 km / 1,500 s = 72 km/h, never 45 km / 1,500 s.
+        #expect(abs((summary.movingAverageSpeedKmh ?? 0) - 72) < 0.01)
+        #expect(summary.hasMovingDurationData)
+        #expect(summary.movingDuration == 1_500)
+
+        let legacySummary = DrivingInsightsCalculator.summarize(drives: [legacyDrive])
+        #expect(abs(legacySummary.averageSpeedKmh - 45) < 0.01)
+        #expect(legacySummary.movingAverageSpeedKmh == nil)
+        #expect(!legacySummary.hasMovingDurationData)
+    }
+
+    @Test func metricsHandleZeroDurationZeroDistanceAndInvalidValues() {
+        let emptyDrive = DriveRecord(
+            date: Date(timeIntervalSince1970: 3_000),
+            duration: 0,
+            movingDuration: 0,
+            distanceKm: 0,
+            topSpeedKmh: 0
+        )
+        #expect(emptyDrive.averageSpeedKmh == 0)
+        #expect(emptyDrive.movingAverageSpeedKmh == nil)
+
+        let stoppedDrive = DriveRecord(
+            date: Date(timeIntervalSince1970: 3_100),
+            duration: 600,
+            movingDuration: 0,
+            distanceKm: 0,
+            topSpeedKmh: 0
+        )
+        #expect(stoppedDrive.averageSpeedKmh == 0)
+        #expect(stoppedDrive.movingAverageSpeedKmh == nil)
+
+        let summary = DrivingInsightsCalculator.summarize(drives: [emptyDrive, stoppedDrive])
+        #expect(summary.averageSpeedKmh == 0)
+        #expect(summary.movingAverageSpeedKmh == nil)
+        #expect(summary.hasMovingDurationData == false)
+
+        #expect(DriveMetrics.totalAverageSpeedKmh(distanceKm: 10, duration: 0) == 0)
+        #expect(DriveMetrics.totalAverageSpeedKmh(distanceKm: 10, duration: .nan) == 0)
+        #expect(DriveMetrics.movingAverageSpeedKmh(distanceKm: 10, movingDuration: nil) == nil)
+        #expect(DriveMetrics.movingAverageSpeedKmh(distanceKm: 10, movingDuration: 0) == nil)
+        #expect(DriveMetrics.movingAverageSpeedKmh(distanceKm: 0, movingDuration: 60) == nil)
+    }
+
+    @Test func recorderAccumulatesDistanceMovingTimeRouteAndGaps() {
+        var recorder = DriveSessionRecorder()
+        let start = Date(timeIntervalSince1970: 10_000)
+        let sample1 = DriveRecordingSample(
+            latitude: 48.1370,
+            longitude: 11.5760,
+            timestamp: start,
+            horizontalAccuracy: 5,
+            speedKmh: 36,
+            altitudeMeters: 520,
+            verticalAccuracy: 5
+        )
+        let firstOutcome = recorder.record(sample1)
+        #expect(firstOutcome.appendedRoutePoint != nil)
+        #expect(recorder.distanceKm == 0)
+        #expect(recorder.movingSeconds == 0)
+        #expect(recorder.topSpeedKmh == 36)
+        #expect(recorder.routeCoordinates.count == 1)
+
+        // After a 10 s gap (> 5 s maximum) the recorder closes a gap and starts
+        // a new segment without counting the jump as distance or moving time.
+        let farAway = DriveRecordingSample(
+            latitude: 48.1470,
+            longitude: 11.5860,
+            timestamp: start.addingTimeInterval(10),
+            horizontalAccuracy: 5,
+            speedKmh: 50,
+            altitudeMeters: 530,
+            verticalAccuracy: 5
+        )
+        let gapOutcome = recorder.record(farAway)
+        #expect(gapOutcome.completedGap)
+        #expect(recorder.distanceKm == 0)
+        #expect(recorder.movingSeconds == 0)
+        #expect(recorder.routeSegmentIndex == 1)
+        #expect(recorder.interruptionGaps.count == 1)
+        #expect(recorder.routeCoordinates.last?.segmentIndex == 1)
+
+        // Normal 1 Hz samples accumulate distance and moving time.
+        let next = DriveRecordingSample(
+            latitude: 48.1473,
+            longitude: 11.5860,
+            timestamp: start.addingTimeInterval(11),
+            horizontalAccuracy: 5,
+            speedKmh: 108,
+            altitudeMeters: 532,
+            verticalAccuracy: 5
+        )
+        _ = recorder.record(next)
+        #expect(recorder.distanceKm > 0.03)
+        #expect(abs(recorder.movingSeconds - 1) < 0.001)
+        #expect(recorder.topSpeedKmh == 108)
+        #expect(recorder.routeCoordinates.last?.speedKmh == 108)
+        #expect(recorder.routeCoordinates.last?.altitudeMeters == 532)
+        #expect(recorder.routeCoordinates.count >= 2)
+
+        let record = recorder.makeDriveRecord(
+            id: UUID(),
+            date: start,
+            duration: 12,
+            pausedDuration: nil
+        )
+        #expect(record.distanceKm == recorder.distanceKm)
+        #expect(record.movingDuration == recorder.movingSeconds)
+        #expect(record.routeCoordinates.count >= 2)
+        #expect(record.interruptionGaps.count == 1)
+        #expect(abs((record.movingAverageSpeedKmh ?? 0) - record.distanceKm * 3_600) < 0.001)
+    }
+
+    @Test func recorderDoesNotCountStoppedSamplesAsMovingTime() {
+        var recorder = DriveSessionRecorder()
+        let start = Date(timeIntervalSince1970: 20_000)
+        // Stationary samples with zero reported speed and no displacement.
+        for index in 0...3 {
+            _ = recorder.record(
+                DriveRecordingSample(
+                    latitude: 48.1370,
+                    longitude: 11.5760,
+                    timestamp: start.addingTimeInterval(Double(index)),
+                    horizontalAccuracy: 5,
+                    speedKmh: 0
+                )
+            )
+        }
+        #expect(recorder.distanceKm < 0.000_001)
+        #expect(recorder.movingSeconds == 0)
+        #expect(recorder.topSpeedKmh == 0)
+        #expect(recorder.routeCoordinates.count == 1)
+
+        let drive = recorder.makeDriveRecord(
+            id: UUID(),
+            date: start,
+            duration: 3,
+            pausedDuration: 0
+        )
+        #expect(drive.movingDuration == nil)
+        #expect(drive.movingAverageSpeedKmh == nil)
+        #expect(drive.averageSpeedKmh == 0)
     }
 
     @Test func checkpointsActiveRouteIncrementallyAndRestoresIt() throws {

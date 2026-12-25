@@ -409,10 +409,17 @@ struct DrivingInsightsView: View {
                 symbol: "point.topleft.down.to.point.bottomright.curvepath"
             )
             metricTile(
-                title: "Avg. speed",
+                title: "Total avg. speed",
                 value: summary.averageSpeedKmh > 0 ? "\(Int((summary.averageSpeedKmh * conversion).rounded())) \(speedUnit)" : "—",
                 symbol: "speedometer"
             )
+            if let movingAverage = summary.movingAverageSpeedKmh {
+                metricTile(
+                    title: "Moving avg. speed",
+                    value: "\(Int((movingAverage * conversion).rounded())) \(speedUnit)",
+                    symbol: "figure.walk.motion"
+                )
+            }
             metricTile(
                 title: "Top speed",
                 value: summary.topSpeedKmh.map { "\(Int(($0 * conversion).rounded())) \(speedUnit)" } ?? "—",

@@ -823,13 +823,18 @@ private struct DriveDetailView: View {
                     .veluraContentCard(cornerRadius: VeluraTheme.Radius.card)
                     .veluraReveal(index: 0, appeared: hasAppeared, reduceMotion: reduceMotion)
 
-                    // The row promises more than three numbers: paused time and
-                    // the moving average are stored, so the detail shows them.
+                    // Total duration includes pauses; moving time and the
+                    // moving average exclude them.
                     if let moving = drive.movingDuration, moving > 0 {
                         HStack(spacing: 0) {
                             detailMetric(title: "MOVING", value: detailedDuration(moving))
                             detailDivider
-                            detailMetric(title: "AVG", value: "\(Int(averageSpeed(for: drive).rounded())) \(speedUnit)")
+                            detailMetric(
+                                title: "MOVING AVG",
+                                value: drive.movingAverageSpeedKmh.map {
+                                    "\(Int(($0 * (usesMiles ? 0.621371 : 1)).rounded())) \(speedUnit)"
+                                } ?? "—"
+                            )
                             detailDivider
                             detailMetric(title: "PAUSED", value: detailedDuration(max(0, drive.duration - moving)))
                         }
@@ -948,12 +953,6 @@ private struct DriveDetailView: View {
             exportErrorMessage = error.localizedDescription
             showingExportError = true
         }
-    }
-
-    private func averageSpeed(for drive: DriveRecord) -> Double {
-        let seconds = drive.movingDuration ?? drive.duration
-        guard seconds > 0 else { return 0 }
-        return drive.distanceKm / (seconds / 3_600) * (usesMiles ? 0.621371 : 1)
     }
 
     private var detailDivider: some View {

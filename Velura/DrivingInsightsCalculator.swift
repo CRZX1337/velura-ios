@@ -70,7 +70,10 @@ struct DrivingInsightsSummary: Equatable {
     let totalDuration: TimeInterval
     let movingDuration: TimeInterval
     let hasMovingDurationData: Bool
+    /// Total distance over total elapsed duration across every drive.
     let averageSpeedKmh: Double
+    /// Distance over moving duration for drives that recorded moving duration.
+    let movingAverageSpeedKmh: Double?
     let topSpeedKmh: Double?
     let averageDriveDistanceKm: Double
     let elevationGainMeters: Double?
@@ -133,17 +136,16 @@ enum DrivingInsightsCalculator {
     }
 
     static func summarize(drives: [DriveRecord]) -> DrivingInsightsSummary {
-        let totalDistance = drives.reduce(0.0) { $0 + max(0, $1.distanceKm) }
-        let totalDuration = drives.reduce(0.0) { $0 + max(0, $1.duration) }
-        let recordedMoving = drives.compactMap(\.movingDuration)
-        let hasMoving = !recordedMoving.isEmpty
-        let totalMoving = recordedMoving.reduce(0.0) { $0 + max(0, $1) }
-        // Paused time is not driving time; dividing by total duration made the
-        // average 20-40% too low on drives with stops.
-        let effectiveDuration = hasMoving && totalMoving > 0 ? totalMoving : totalDuration
-        let avgSpeed = effectiveDuration > 0 && totalDistance > 0
-            ? totalDistance / (effectiveDuration / 3_600)
-            : 0
+        let aggregate = DriveMetrics.aggregate(drives: drives)
+        let totalDistance = aggregate.totalDistanceKm
+        let totalDuration = aggregate.totalDuration
+        let totalMoving = aggregate.recordedMovingDuration
+        let hasMoving = aggregate.drivesWithMovingDuration > 0
+        // Total average uses every drive; moving average uses only drives that
+        // recorded moving time, so legacy drives cannot inflate it by adding
+        // distance without a matching denominator.
+        let avgSpeed = DriveMetrics.totalAverageSpeedKmh(for: aggregate)
+        let movingAvgSpeed = DriveMetrics.movingAverageSpeedKmh(for: aggregate)
         let topSpeed = drives.map(\.topSpeedKmh).max()
         let avgDistance = drives.isEmpty ? 0 : totalDistance / Double(drives.count)
 
@@ -165,6 +167,7 @@ enum DrivingInsightsCalculator {
             movingDuration: totalMoving,
             hasMovingDurationData: hasMoving,
             averageSpeedKmh: avgSpeed,
+            movingAverageSpeedKmh: movingAvgSpeed,
             topSpeedKmh: topSpeed,
             averageDriveDistanceKm: avgDistance,
             elevationGainMeters: hasElevation ? totalGain : nil,

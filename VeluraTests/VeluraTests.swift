@@ -589,9 +589,10 @@ struct VeluraTests {
         #expect(weekSummary.totalDuration == 5_400)
         #expect(weekSummary.movingDuration == 4_500)
         #expect(weekSummary.hasMovingDurationData)
-        // Average divides by moving time when every drive reports it:
-        // 90 km / 1.25 h = 72 km/h, not 90 km / 1.5 h = 60.
-        #expect(abs(weekSummary.averageSpeedKmh - 72) < 0.01)
+        // Total average uses elapsed time: 90 km / 1.5 h = 60 km/h.
+        // Moving average excludes pauses: 90 km / 1.25 h = 72 km/h.
+        #expect(abs(weekSummary.averageSpeedKmh - 60) < 0.01)
+        #expect(abs((weekSummary.movingAverageSpeedKmh ?? 0) - 72) < 0.01)
         #expect(weekSummary.topSpeedKmh == 130)
         #expect(weekSummary.elevationGainMeters == 20)
         #expect(weekSummary.elevationLossMeters == 10)
@@ -631,6 +632,7 @@ struct VeluraTests {
         #expect(decoded.routeCoordinates.first?.speedKmh == nil)
         #expect(decoded.routeCoordinates.first?.altitudeMeters == nil)
         #expect(abs(decoded.averageSpeedKmh - 72) < 0.01)
+        #expect(decoded.movingAverageSpeedKmh == nil)
 
         let legacyMetadataJSON = """
         {
@@ -648,6 +650,85 @@ struct VeluraTests {
         let decodedMeta = try JSONDecoder().decode(ActiveDriveMetadata.self, from: Data(legacyMetadataJSON.utf8))
         #expect(decodedMeta.movingSeconds == 0)
         #expect(decodedMeta.pausedSeconds == 0)
+    }
+
+    @Test func distinguishesTotalAndMovingAveragesForMixedHistory() {
+        let newDrive = DriveRecord(
+            date: Date(timeIntervalSince1970: 2_000),
+            duration: 1_800,
+            movingDuration: 1_500,
+            distanceKm: 30,
+            topSpeedKmh: 110
+        )
+        let legacyDrive = DriveRecord(
+            date: Date(timeIntervalSince1970: 1_000),
+            duration: 1_200,
+            distanceKm: 15,
+            topSpeedKmh: 80
+        )
+
+        #expect(abs(newDrive.averageSpeedKmh - 60) < 0.01)
+        #expect(abs((newDrive.movingAverageSpeedKmh ?? 0) - 72) < 0.01)
+        #expect(abs(legacyDrive.averageSpeedKmh - 45) < 0.01)
+        #expect(legacyDrive.movingAverageSpeedKmh == nil)
+
+        let summary = DrivingInsightsCalculator.summarize(drives: [newDrive, legacyDrive])
+        #expect(abs(summary.averageSpeedKmh - 54) < 0.01)
+        #expect(abs((summary.movingAverageSpeedKmh ?? 0) - 72) < 0.01)
+        #expect(summary.movingDuration == 1_500)
+    }
+
+    @Test func recorderAccumulatesRouteMetricsAcrossGaps() {
+        var recorder = DriveSessionRecorder()
+        let start = Date(timeIntervalSince1970: 10_000)
+        _ = recorder.record(
+            DriveRecordingSample(
+                latitude: 48.1370,
+                longitude: 11.5760,
+                timestamp: start,
+                horizontalAccuracy: 5,
+                speedKmh: 36,
+                altitudeMeters: 520,
+                verticalAccuracy: 5
+            )
+        )
+        let gapOutcome = recorder.record(
+            DriveRecordingSample(
+                latitude: 48.1470,
+                longitude: 11.5860,
+                timestamp: start.addingTimeInterval(10),
+                horizontalAccuracy: 5,
+                speedKmh: 50
+            )
+        )
+        #expect(gapOutcome.completedGap)
+        #expect(recorder.distanceKm == 0)
+        #expect(recorder.movingSeconds == 0)
+        #expect(recorder.routeSegmentIndex == 1)
+        #expect(recorder.interruptionGaps.count == 1)
+
+        _ = recorder.record(
+            DriveRecordingSample(
+                latitude: 48.1473,
+                longitude: 11.5860,
+                timestamp: start.addingTimeInterval(11),
+                horizontalAccuracy: 5,
+                speedKmh: 108
+            )
+        )
+        #expect(recorder.distanceKm > 0.03)
+        #expect(abs(recorder.movingSeconds - 1) < 0.001)
+        #expect(recorder.topSpeedKmh == 108)
+
+        let drive = recorder.makeDriveRecord(
+            id: UUID(),
+            date: start,
+            duration: 12,
+            pausedDuration: nil
+        )
+        #expect(drive.movingDuration == recorder.movingSeconds)
+        #expect(drive.routeCoordinates.count >= 2)
+        #expect(abs((drive.movingAverageSpeedKmh ?? 0) - drive.distanceKm * 3_600) < 0.001)
     }
 
     @Test @MainActor func transitionsDriveStatesCleanlyOnPauseAndReset() {
