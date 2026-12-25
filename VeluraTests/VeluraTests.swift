@@ -889,6 +889,71 @@ struct VeluraTests {
         #expect(DriveMediaController.spotifyRedirectURI == "velura://spotify-callback")
     }
 
+    @Test func requestGenerationRejectsStaleAsyncResults() {
+        var generation = RequestGeneration()
+        let first = generation.advance()
+        #expect(generation.isCurrent(first))
+        let second = generation.advance()
+        #expect(!generation.isCurrent(first))
+        #expect(generation.isCurrent(second))
+    }
+
+    @Test func liveActivityContentStateTrimsRetiredPayloadFieldsAndDecodesLegacy() throws {
+        let legacyJSON = """
+        {
+          "speedKmh": 50,
+          "elapsedSeconds": 12,
+          "distanceKm": 0.25,
+          "topSpeedKmh": 80,
+          "gpsFreshness": "good",
+          "updatedAt": 1000,
+          "isRunning": true,
+          "isEnded": false,
+          "usesMiles": false,
+          "themeRawValue": "ocean",
+          "appearanceModeRawValue": "palette",
+          "dialStyleRawValue": "minimal",
+          "displayScaleRawValue": "compact",
+          "dialMaximum": 120
+        }
+        """
+        let state = try JSONDecoder().decode(
+            VeluraDriveActivityAttributes.ContentState.self,
+            from: Data(legacyJSON.utf8)
+        )
+        #expect(state.speedKmh == 50)
+        #expect(state.displayScaleRawValue == "compact")
+        #expect(state.dialMaximum == 120)
+
+        let encoded = try JSONEncoder().encode(state)
+        let object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(object["themeRawValue"] == nil)
+        #expect(object["appearanceModeRawValue"] == nil)
+        #expect(object["dialStyleRawValue"] == nil)
+        #expect(object["displayScaleRawValue"] as? String == "compact")
+        #expect(object["dialMaximum"] as? Double == 120)
+
+        let minimalLegacyJSON = """
+        {
+          "speedKmh": 0,
+          "elapsedSeconds": 0,
+          "distanceKm": 0,
+          "topSpeedKmh": 0,
+          "gpsFreshness": "searching",
+          "updatedAt": 1000,
+          "isRunning": false,
+          "isEnded": false,
+          "usesMiles": true
+        }
+        """
+        let minimal = try JSONDecoder().decode(
+            VeluraDriveActivityAttributes.ContentState.self,
+            from: Data(minimalLegacyJSON.utf8)
+        )
+        #expect(minimal.displayScaleRawValue == "standard")
+        #expect(minimal.dialMaximum == 50)
+    }
+
     private func temporaryHistoryStorage() -> (URL, UserDefaults, String) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("VeluraHistory-\(UUID().uuidString)", isDirectory: true)
         let suiteName = "VeluraTests.\(UUID().uuidString)"

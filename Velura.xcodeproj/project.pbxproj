@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		045523F6CA7B82361A30A076 /* VeluraLiveActivity.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 980A17407DD5946C42144DC2 /* VeluraLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		390FDE33A5F5AD9DF25ECDBA /* VeluraLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BA2CC88A2BF29AE52469B18 /* VeluraLiveActivity.swift */; };
+		0A0000000000000000000091 /* DriveActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000092 /* DriveActivityAttributes.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,6 +57,7 @@
 		1F95CBC66AE278322462EE1B /* Velura.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = Velura.entitlements; path = Velura/Velura.entitlements; sourceTree = "<group>"; };
 		5A8D2708550B3F7246605036 /* VeluraLiveActivity.entitlements */ = {isa = PBXFileReference; explicitFileType = text.plist.entitlements; lastKnownFileType = text.plist.entitlements; name = VeluraLiveActivity.entitlements; path = VeluraLiveActivity.entitlements; sourceTree = "<group>"; };
 		8BA2CC88A2BF29AE52469B18 /* VeluraLiveActivity.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; lastKnownFileType = sourcecode.swift; name = VeluraLiveActivity.swift; path = VeluraLiveActivity.swift; sourceTree = "<group>"; };
+		0A0000000000000000000092 /* DriveActivityAttributes.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; lastKnownFileType = sourcecode.swift; name = DriveActivityAttributes.swift; path = ../Velura/DriveActivityAttributes.swift; sourceTree = "<group>"; };
 		980A17407DD5946C42144DC2 /* VeluraLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; name = VeluraLiveActivity.appex; path = VeluraLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D5DB719771967AB51C30579B /* Info.plist */ = {isa = PBXFileReference; explicitFileType = text.plist; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -150,6 +152,7 @@
 			isa = PBXGroup;
 			children = (
 				8BA2CC88A2BF29AE52469B18 /* VeluraLiveActivity.swift */,
+				0A0000000000000000000092 /* DriveActivityAttributes.swift */,
 				D5DB719771967AB51C30579B /* Info.plist */,
 				5A8D2708550B3F7246605036 /* VeluraLiveActivity.entitlements */,
 			);
@@ -357,6 +360,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				390FDE33A5F5AD9DF25ECDBA /* VeluraLiveActivity.swift in Sources */,
+				0A0000000000000000000091 /* DriveActivityAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

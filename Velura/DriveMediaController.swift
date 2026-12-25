@@ -117,10 +117,26 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     private let systemPlayer = MPMusicPlayerController.systemMusicPlayer
     private var observers: [NSObjectProtocol] = []
     private var spotifyPollTask: Task<Void, Never>?
+    private var spotifyManualRefreshTask: Task<Void, Never>?
     private var authSession: ASWebAuthenticationSession?
     private var isMonitoring = false
     private var cachedArtworkURL: String?
     private var cachedArtworkImage: UIImage?
+    private var monitoringGeneration = RequestGeneration()
+    private var spotifyRefreshGeneration = RequestGeneration()
+    private var spotifyCommandGeneration = RequestGeneration()
+    private var spotifyTokenWriteGeneration = RequestGeneration()
+    private var credentialGeneration = RequestGeneration()
+    private var authGeneration = RequestGeneration()
+    private var tokenRefreshTask: Task<SpotifyTokenResult, Never>?
+    private var tokenRefreshTaskCredentials: UInt64?
+    private var tokenRefreshTaskID = UUID()
+
+    private enum SpotifyTokenResult {
+        case token(String, credentials: UInt64)
+        case unavailable
+        case superseded
+    }
 
     var isSpotifyAppInstalled: Bool {
         guard let url = URL(string: "spotify://") else { return false }
@@ -158,24 +174,39 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     }
 
     func stopMonitoring() {
-        guard isMonitoring else { return }
         isMonitoring = false
+        monitoringGeneration.advance()
+        spotifyRefreshGeneration.advance()
+        spotifyCommandGeneration.advance()
+        cancelSpotifyTokenRefresh()
         stopAppleMusicObservers()
         spotifyPollTask?.cancel()
         spotifyPollTask = nil
+        spotifyManualRefreshTask?.cancel()
+        spotifyManualRefreshTask = nil
     }
 
     deinit {
         spotifyPollTask?.cancel()
+        spotifyManualRefreshTask?.cancel()
+        tokenRefreshTask?.cancel()
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)
         }
     }
 
     private func restartMonitoringForCurrentSource() {
+        monitoringGeneration.advance()
+        spotifyRefreshGeneration.advance()
+        spotifyCommandGeneration.advance()
+        cancelSpotifyTokenRefresh()
         stopAppleMusicObservers()
         spotifyPollTask?.cancel()
         spotifyPollTask = nil
+        spotifyManualRefreshTask?.cancel()
+        spotifyManualRefreshTask = nil
+        nowPlaying = nil
+        availability = .empty
         spotifyStatusMessage = nil
 
         switch source {
@@ -190,20 +221,28 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     private func startAppleMusicObservers() {
         systemPlayer.beginGeneratingPlaybackNotifications()
         let center = NotificationCenter.default
+        let monitoring = monitoringGeneration.value
+        let handleChange: @Sendable (Notification) -> Void = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self,
+                      self.isMonitoring,
+                      self.source == .appleMusic,
+                      self.monitoringGeneration.isCurrent(monitoring) else { return }
+                self.refreshAppleMusicState()
+            }
+        }
         let playbackObserver = center.addObserver(
             forName: .MPMusicPlayerControllerPlaybackStateDidChange,
             object: systemPlayer,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.refreshAppleMusicState() }
-        }
+            queue: .main,
+            using: handleChange
+        )
         let itemObserver = center.addObserver(
             forName: .MPMusicPlayerControllerNowPlayingItemDidChange,
             object: systemPlayer,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.refreshAppleMusicState() }
-        }
+            queue: .main,
+            using: handleChange
+        )
         observers = [playbackObserver, itemObserver]
     }
 
@@ -221,20 +260,31 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
         case .appleMusic:
             refreshAppleMusicState()
         case .spotify:
-            Task { await refreshSpotifyNowPlaying() }
+            spotifyManualRefreshTask?.cancel()
+            let monitoring = monitoringGeneration.value
+            spotifyManualRefreshTask = Task { [weak self] in
+                guard !Task.isCancelled else { return }
+                await self?.refreshSpotifyNowPlaying(monitoringGeneration: monitoring)
+            }
         }
     }
 
     // MARK: - Apple Music
 
     func requestAppleMusicAuthorization() {
+        let monitoring = monitoringGeneration.value
         Task { @MainActor [weak self] in
             _ = await MusicAuthorization.request()
-            self?.refreshAppleMusicState()
+            guard let self,
+                  self.isMonitoring,
+                  self.source == .appleMusic,
+                  self.monitoringGeneration.isCurrent(monitoring) else { return }
+            self.refreshAppleMusicState()
         }
     }
 
     private func refreshAppleMusicState() {
+        guard source == .appleMusic else { return }
         let status = MusicAuthorization.currentStatus
         switch status {
         case .notDetermined:
@@ -290,9 +340,14 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
         ]
         guard let authURL = components?.url else { return }
 
+        authSession?.cancel()
+        authSession = nil
+        cancelSpotifyTokenRefresh()
+        let generation = authGeneration.advance()
+
         let session = ASWebAuthenticationSession(url: authURL, callbackURLScheme: "velura") { [weak self] callbackURL, error in
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, self.authGeneration.isCurrent(generation) else { return }
                 self.authSession = nil
                 if let error {
                     self.spotifyStatusMessage = error.localizedDescription
@@ -304,7 +359,12 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
                     self.spotifyStatusMessage = "Spotify authorization was cancelled."
                     return
                 }
-                await self.exchangeSpotifyCode(code, verifier: verifier, clientID: clientID)
+                await self.exchangeSpotifyCode(
+                    code,
+                    verifier: verifier,
+                    clientID: clientID,
+                    authGeneration: generation
+                )
             }
         }
         session.presentationContextProvider = self
@@ -314,6 +374,13 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     }
 
     func disconnectSpotify() {
+        authGeneration.advance()
+        authSession?.cancel()
+        authSession = nil
+        spotifyRefreshGeneration.advance()
+        spotifyCommandGeneration.advance()
+        credentialGeneration.advance()
+        cancelSpotifyTokenRefresh()
         SpotifyCredentialStore.clear()
         cachedArtworkURL = nil
         cachedArtworkImage = nil
@@ -322,6 +389,8 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
         spotifyStatusMessage = nil
         spotifyPollTask?.cancel()
         spotifyPollTask = nil
+        spotifyManualRefreshTask?.cancel()
+        spotifyManualRefreshTask = nil
     }
 
     func openSpotifyApp() {
@@ -332,7 +401,12 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
         }
     }
 
-    private func exchangeSpotifyCode(_ code: String, verifier: String, clientID: String) async {
+    private func exchangeSpotifyCode(
+        _ code: String,
+        verifier: String,
+        clientID: String,
+        authGeneration generation: UInt64
+    ) async {
         guard let url = URL(string: "https://accounts.spotify.com/api/token") else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -350,34 +424,88 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
+            guard !Task.isCancelled, authGeneration.isCurrent(generation) else { return }
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                 spotifyStatusMessage = "Spotify token exchange failed. Check Client ID and Redirect URI."
                 return
             }
             let decoded = try JSONDecoder().decode(SpotifyTokenResponse.self, from: data)
             storeSpotifyTokens(decoded)
+            credentialGeneration.advance()
             spotifyStatusMessage = nil
-            await refreshSpotifyNowPlaying()
+            if isMonitoring && source == .spotify {
+                startSpotifyPolling()
+            } else {
+                await refreshSpotifyNowPlaying()
+            }
         } catch {
+            guard !Task.isCancelled, authGeneration.isCurrent(generation) else { return }
             spotifyStatusMessage = "Could not connect to Spotify."
         }
     }
 
-    private func refreshSpotifyTokenIfNeeded() async -> String? {
+    private func cancelSpotifyTokenRefresh() {
+        tokenRefreshTask?.cancel()
+        tokenRefreshTask = nil
+        tokenRefreshTaskCredentials = nil
+        tokenRefreshTaskID = UUID()
+        spotifyTokenWriteGeneration.advance()
+    }
+
+    private func refreshSpotifyTokenIfNeeded(
+        expectedCredentialGeneration credentials: UInt64
+    ) async -> SpotifyTokenResult {
+        guard !Task.isCancelled, credentialGeneration.isCurrent(credentials) else {
+            return .superseded
+        }
         let currentToken = SpotifyCredentialStore.accessToken
         let expiry = SpotifyCredentialStore.expiry
         if let currentToken, !currentToken.isEmpty, Date().timeIntervalSince1970 < expiry - 60 {
-            return currentToken
+            return .token(currentToken, credentials: credentials)
         }
 
+        if let tokenRefreshTask, tokenRefreshTaskCredentials == credentials {
+            let result = await tokenRefreshTask.value
+            guard !Task.isCancelled else { return .superseded }
+            return result
+        }
+
+        let taskID = UUID()
+        tokenRefreshTaskID = taskID
+        tokenRefreshTaskCredentials = credentials
+        let task = Task { [weak self] in
+            guard let self else { return SpotifyTokenResult.superseded }
+            let result = await self.performSpotifyTokenRefresh(expectedCredentials: credentials)
+            if self.tokenRefreshTaskID == taskID {
+                self.tokenRefreshTask = nil
+                self.tokenRefreshTaskCredentials = nil
+            }
+            return result
+        }
+        tokenRefreshTask = task
+        let result = await task.value
+        guard !Task.isCancelled else { return .superseded }
+        return result
+    }
+
+    private func performSpotifyTokenRefresh(
+        expectedCredentials credentials: UInt64
+    ) async -> SpotifyTokenResult {
+        guard !Task.isCancelled, credentialGeneration.isCurrent(credentials) else {
+            return .superseded
+        }
         let clientID = spotifyClientID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clientID.isEmpty,
               let refreshToken = SpotifyCredentialStore.refreshToken,
               !refreshToken.isEmpty,
               let url = URL(string: "https://accounts.spotify.com/api/token") else {
-            return currentToken
+            if let currentToken = SpotifyCredentialStore.accessToken {
+                return .token(currentToken, credentials: credentials)
+            }
+            return .unavailable
         }
 
+        let writeGeneration = spotifyTokenWriteGeneration.advance()
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -391,14 +519,25 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
+            guard !Task.isCancelled,
+                  spotifyTokenWriteGeneration.isCurrent(writeGeneration),
+                  credentialGeneration.isCurrent(credentials) else { return .superseded }
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                return nil
+                return .unavailable
             }
             let decoded = try JSONDecoder().decode(SpotifyTokenResponse.self, from: data)
+            guard !Task.isCancelled,
+                  spotifyTokenWriteGeneration.isCurrent(writeGeneration),
+                  credentialGeneration.isCurrent(credentials) else { return .superseded }
             storeSpotifyTokens(decoded)
-            return decoded.access_token
+            return .token(decoded.access_token, credentials: credentials)
         } catch {
-            return nil
+            if Task.isCancelled
+                || !spotifyTokenWriteGeneration.isCurrent(writeGeneration)
+                || !credentialGeneration.isCurrent(credentials) {
+                return .superseded
+            }
+            return .unavailable
         }
     }
 
@@ -412,33 +551,88 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
 
     private func startSpotifyPolling() {
         spotifyPollTask?.cancel()
+        spotifyPollTask = nil
+        guard isMonitoring, source == .spotify else { return }
+        let monitoring = monitoringGeneration.value
         spotifyPollTask = Task { [weak self] in
             while !Task.isCancelled {
-                await self?.refreshSpotifyNowPlaying()
-                guard let self, self.isSpotifyConnected else { return }
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                guard let self,
+                      self.monitoringGeneration.isCurrent(monitoring),
+                      self.isMonitoring,
+                      self.source == .spotify else { return }
+                await self.refreshSpotifyNowPlaying(monitoringGeneration: monitoring)
+                guard !Task.isCancelled,
+                      self.monitoringGeneration.isCurrent(monitoring),
+                      self.isMonitoring,
+                      self.source == .spotify,
+                      self.isSpotifyConnected else { return }
+                do {
+                    try await Task.sleep(nanoseconds: 4_000_000_000)
+                } catch {
+                    return
+                }
             }
         }
     }
 
-    private func refreshSpotifyNowPlaying() async {
+    private func canApplySpotifyUpdate(
+        monitoring: UInt64,
+        refresh: UInt64? = nil,
+        credentials: UInt64? = nil,
+        command: UInt64? = nil
+    ) -> Bool {
+        guard !Task.isCancelled,
+              source == .spotify,
+              monitoringGeneration.isCurrent(monitoring) else { return false }
+        if let refresh, !spotifyRefreshGeneration.isCurrent(refresh) { return false }
+        if let credentials, !credentialGeneration.isCurrent(credentials) { return false }
+        if let command, !spotifyCommandGeneration.isCurrent(command) { return false }
+        return true
+    }
+
+    private func refreshSpotifyNowPlaying(monitoringGeneration expectedMonitoring: UInt64? = nil) async {
+        let monitoring = expectedMonitoring ?? monitoringGeneration.value
+        guard canApplySpotifyUpdate(monitoring: monitoring) else { return }
         guard isSpotifyConnected else {
+            guard canApplySpotifyUpdate(monitoring: monitoring) else { return }
             nowPlaying = nil
             availability = .spotifySetupNeeded
             return
         }
-        guard let token = await refreshSpotifyTokenIfNeeded(),
-              let url = URL(string: "https://api.spotify.com/v1/me/player/currently-playing") else {
+
+        let refresh = spotifyRefreshGeneration.advance()
+        var credentials = credentialGeneration.value
+        let tokenResult = await refreshSpotifyTokenIfNeeded(
+            expectedCredentialGeneration: credentials
+        )
+        let token: String
+        switch tokenResult {
+        case .superseded:
+            return
+        case .unavailable:
+            guard canApplySpotifyUpdate(
+                monitoring: monitoring,
+                refresh: refresh,
+                credentials: credentials
+            ) else { return }
             nowPlaying = nil
             availability = .spotifySetupNeeded
             return
+        case .token(let accessToken, let updatedCredentials):
+            token = accessToken
+            credentials = updatedCredentials
         }
+        guard let url = URL(string: "https://api.spotify.com/v1/me/player/currently-playing") else {
+            return
+        }
+        guard canApplySpotifyUpdate(monitoring: monitoring, refresh: refresh, credentials: credentials) else { return }
 
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
+            guard canApplySpotifyUpdate(monitoring: monitoring, refresh: refresh, credentials: credentials) else { return }
             guard let http = response as? HTTPURLResponse else { return }
             if http.statusCode == 204 {
                 nowPlaying = nil
@@ -449,6 +643,7 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
                 // A silent logout mid-drive looked like a bug. Clear the tokens,
                 // but say why and stop polling until the user reconnects.
                 SpotifyCredentialStore.clear()
+                credentialGeneration.advance()
                 nowPlaying = nil
                 availability = .spotifySetupNeeded
                 spotifyStatusMessage = "Spotify session expired. Reconnect to continue."
@@ -466,7 +661,13 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
 
             let artist = item.artists.map(\.name).joined(separator: ", ")
             let artworkURL = item.album.images.last?.url ?? item.album.images.first?.url
-            let artwork = await loadArtwork(urlString: artworkURL)
+            let artwork = await loadArtwork(
+                urlString: artworkURL,
+                monitoring: monitoring,
+                refresh: refresh,
+                credentials: credentials
+            )
+            guard canApplySpotifyUpdate(monitoring: monitoring, refresh: refresh, credentials: credentials) else { return }
             nowPlaying = NowPlayingSnapshot(
                 title: item.name,
                 artist: artist.isEmpty ? "Spotify" : artist,
@@ -480,13 +681,23 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
         }
     }
 
-    private func loadArtwork(urlString: String?) async -> UIImage? {
+    private func loadArtwork(
+        urlString: String?,
+        monitoring: UInt64,
+        refresh: UInt64,
+        credentials: UInt64
+    ) async -> UIImage? {
         guard let urlString, let url = URL(string: urlString) else { return nil }
         if cachedArtworkURL == urlString, let cachedArtworkImage {
             return cachedArtworkImage
         }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
+            guard canApplySpotifyUpdate(
+                monitoring: monitoring,
+                refresh: refresh,
+                credentials: credentials
+            ) else { return nil }
             if let image = UIImage(data: data) {
                 cachedArtworkURL = urlString
                 cachedArtworkImage = image
@@ -497,23 +708,63 @@ final class DriveMediaController: NSObject, ObservableObject, ASWebAuthenticatio
     }
 
     private func sendSpotifyPlayerCommand(method: String, path: String) {
+        let monitoring = monitoringGeneration.value
+        let credentials = credentialGeneration.value
+        let command = spotifyCommandGeneration.advance()
         Task { [weak self] in
             guard let self,
-                  let token = await self.refreshSpotifyTokenIfNeeded(),
-                  let url = URL(string: "https://api.spotify.com/v1/me/player/\(path)") else { return }
+                  self.canApplySpotifyUpdate(
+                      monitoring: monitoring,
+                      credentials: credentials,
+                      command: command
+                  ) else { return }
+            let tokenResult = await self.refreshSpotifyTokenIfNeeded(
+                expectedCredentialGeneration: credentials
+            )
+            let token: String
+            let updatedCredentials: UInt64
+            switch tokenResult {
+            case .superseded, .unavailable:
+                return
+            case .token(let accessToken, let resultCredentials):
+                token = accessToken
+                updatedCredentials = resultCredentials
+            }
+            guard self.canApplySpotifyUpdate(
+                monitoring: monitoring,
+                credentials: updatedCredentials,
+                command: command
+            ),
+            let url = URL(string: "https://api.spotify.com/v1/me/player/\(path)") else { return }
             var request = URLRequest(url: url)
             request.httpMethod = method
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             do {
                 let (_, response) = try await URLSession.shared.data(for: request)
+                guard self.canApplySpotifyUpdate(
+                    monitoring: monitoring,
+                    credentials: updatedCredentials,
+                    command: command
+                ) else { return }
                 if let http = response as? HTTPURLResponse, http.statusCode == 403 {
                     self.spotifyStatusMessage = "Spotify Premium is required for remote playback control."
                 } else {
                     self.spotifyStatusMessage = nil
                 }
-            } catch { }
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            await self.refreshSpotifyNowPlaying()
+            } catch {
+                return
+            }
+            do {
+                try await Task.sleep(nanoseconds: 350_000_000)
+            } catch {
+                return
+            }
+            guard self.canApplySpotifyUpdate(
+                monitoring: monitoring,
+                credentials: updatedCredentials,
+                command: command
+            ) else { return }
+            await self.refreshSpotifyNowPlaying(monitoringGeneration: monitoring)
         }
     }
 

@@ -25,6 +25,7 @@ PORTABLE_FILES = [
     "DriveFileStorage.swift",
     "DrivingInsightsCalculator.swift",
     "GPXExporter.swift",
+    "RequestGeneration.swift",
 ]
 
 

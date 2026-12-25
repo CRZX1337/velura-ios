@@ -118,6 +118,12 @@ final class InAppNavigationController: ObservableObject {
     private var currentStepIndex = 0
     private var destinationName = ""
     private var destinationCoordinate: CLLocationCoordinate2D?
+    private var searchGeneration = RequestGeneration()
+    private var directionsGeneration = RequestGeneration()
+    private var activeSearch: MKLocalSearch?
+    private var activeDirections: MKDirections?
+    private var searchTask: Task<Void, Never>?
+    private var directionsTask: Task<Void, Never>?
 
     var routeCoordinates: [CLLocationCoordinate2D] {
         guard let polyline = activeRoute?.polyline else { return [] }
@@ -129,13 +135,17 @@ final class InAppNavigationController: ObservableObject {
     func search(near coordinate: CLLocationCoordinate2D?) {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
+            cancelSearch()
             searchResults = []
             errorMessage = nil
             return
         }
 
+        cancelSearch()
+        let generation = searchGeneration.value
         isSearching = true
         errorMessage = nil
+        searchResults = []
 
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = trimmed
@@ -148,10 +158,15 @@ final class InAppNavigationController: ObservableObject {
         }
 
         let search = MKLocalSearch(request: request)
-        Task { [weak self] in
+        activeSearch = search
+        searchTask = Task { [weak self] in
             do {
                 let response = try await search.start()
-                guard let self else { return }
+                guard let self,
+                      !Task.isCancelled,
+                      self.searchGeneration.isCurrent(generation) else { return }
+                self.activeSearch = nil
+                self.searchTask = nil
                 self.isSearching = false
                 self.searchResults = response.mapItems.compactMap { item in
                     let coord = item.placemark.coordinate
@@ -164,7 +179,11 @@ final class InAppNavigationController: ObservableObject {
                     self.errorMessage = "No places found for \"\(trimmed)\"."
                 }
             } catch {
-                guard let self else { return }
+                guard let self,
+                      !Task.isCancelled,
+                      self.searchGeneration.isCurrent(generation) else { return }
+                self.activeSearch = nil
+                self.searchTask = nil
                 self.isSearching = false
                 self.errorMessage = "Search failed. Check your connection and try again."
             }
@@ -172,6 +191,9 @@ final class InAppNavigationController: ObservableObject {
     }
 
     func startNavigation(to destination: NavigationDestinationItem, from origin: CLLocationCoordinate2D?) {
+        cancelSearch()
+        cancelDirections()
+        let generation = directionsGeneration.value
         isCalculatingRoute = true
         errorMessage = nil
 
@@ -185,10 +207,15 @@ final class InAppNavigationController: ObservableObject {
         request.transportType = .automobile
 
         let directions = MKDirections(request: request)
-        Task { [weak self] in
+        activeDirections = directions
+        directionsTask = Task { [weak self] in
             do {
                 let response = try await directions.calculate()
-                guard let self else { return }
+                guard let self,
+                      !Task.isCancelled,
+                      self.directionsGeneration.isCurrent(generation) else { return }
+                self.activeDirections = nil
+                self.directionsTask = nil
                 self.isCalculatingRoute = false
                 guard let route = response.routes.first else {
                     self.errorMessage = "No driving route found to \(destination.name)."
@@ -201,11 +228,31 @@ final class InAppNavigationController: ObservableObject {
                 self.currentStepIndex = 0
                 self.updateGuidance(userCoordinate: origin)
             } catch {
-                guard let self else { return }
+                guard let self,
+                      !Task.isCancelled,
+                      self.directionsGeneration.isCurrent(generation) else { return }
+                self.activeDirections = nil
+                self.directionsTask = nil
                 self.isCalculatingRoute = false
                 self.errorMessage = "Could not calculate route. Make sure location access is enabled."
             }
         }
+    }
+
+    /// Cancels an in-flight place search without touching active route guidance.
+    func cancelSearch() {
+        searchGeneration.advance()
+        activeSearch?.cancel()
+        activeSearch = nil
+        searchTask?.cancel()
+        searchTask = nil
+        isSearching = false
+    }
+
+    /// Cancels search and route requests, e.g. when leaving Drive Mode.
+    func cancelPendingRequests() {
+        cancelSearch()
+        cancelDirections()
     }
 
     func updateGuidance(userCoordinate: CLLocationCoordinate2D?) {
@@ -279,12 +326,22 @@ final class InAppNavigationController: ObservableObject {
     }
 
     func stopNavigation() {
+        cancelPendingRequests()
         activeRoute = nil
         guidance = nil
         activeSteps = []
         currentStepIndex = 0
         destinationName = ""
         destinationCoordinate = nil
+    }
+
+    private func cancelDirections() {
+        directionsGeneration.advance()
+        activeDirections?.cancel()
+        activeDirections = nil
+        directionsTask?.cancel()
+        directionsTask = nil
+        isCalculatingRoute = false
     }
 
     private func lastCoordinate(of polyline: MKPolyline) -> CLLocationCoordinate2D? {

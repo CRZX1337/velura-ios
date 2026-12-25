@@ -2,128 +2,11 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-public struct VeluraDriveActivityAttributes: ActivityAttributes {
-    public struct ContentState: Codable, Hashable {
-        public enum GPSFreshness: String, Codable, Hashable {
-            case good
-            case searching
-            case stale
-            case unreliable
-            case unavailable
-        }
-
-        public var speedKmh: Double
-        public var elapsedSeconds: TimeInterval
-        public var distanceKm: Double
-        public var topSpeedKmh: Double
-        public var gpsFreshness: GPSFreshness
-        public var updatedAt: Date
-        public var isRunning: Bool
-        public var isEnded: Bool
-        public var usesMiles: Bool
-        public var themeRawValue: String
-        public var appearanceModeRawValue: String
-        public var dialStyleRawValue: String
-        public var displayScaleRawValue: String
-        public var dialMaximum: Double
-
-        public init(
-            speedKmh: Double,
-            elapsedSeconds: TimeInterval,
-            distanceKm: Double,
-            topSpeedKmh: Double,
-            gpsFreshness: GPSFreshness,
-            updatedAt: Date,
-            isRunning: Bool,
-            isEnded: Bool,
-            usesMiles: Bool,
-            themeRawValue: String = "midnight",
-            appearanceModeRawValue: String = "palette",
-            dialStyleRawValue: String = "classic",
-            displayScaleRawValue: String = "standard",
-            dialMaximum: Double = 50
-        ) {
-            self.speedKmh = speedKmh
-            self.elapsedSeconds = elapsedSeconds
-            self.distanceKm = distanceKm
-            self.topSpeedKmh = topSpeedKmh
-            self.gpsFreshness = gpsFreshness
-            self.updatedAt = updatedAt
-            self.isRunning = isRunning
-            self.isEnded = isEnded
-            self.usesMiles = usesMiles
-            self.themeRawValue = themeRawValue
-            self.appearanceModeRawValue = appearanceModeRawValue
-            self.dialStyleRawValue = dialStyleRawValue
-            self.displayScaleRawValue = displayScaleRawValue
-            self.dialMaximum = dialMaximum
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case speedKmh, elapsedSeconds, distanceKm, topSpeedKmh, gpsFreshness
-            case updatedAt, isRunning, isEnded, usesMiles
-            case themeRawValue, appearanceModeRawValue, dialStyleRawValue, displayScaleRawValue, dialMaximum
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            speedKmh = try container.decode(Double.self, forKey: .speedKmh)
-            elapsedSeconds = try container.decode(TimeInterval.self, forKey: .elapsedSeconds)
-            distanceKm = try container.decode(Double.self, forKey: .distanceKm)
-            topSpeedKmh = try container.decode(Double.self, forKey: .topSpeedKmh)
-            gpsFreshness = try container.decode(GPSFreshness.self, forKey: .gpsFreshness)
-            updatedAt = try container.decode(Date.self, forKey: .updatedAt)
-            isRunning = try container.decode(Bool.self, forKey: .isRunning)
-            isEnded = try container.decode(Bool.self, forKey: .isEnded)
-            usesMiles = try container.decode(Bool.self, forKey: .usesMiles)
-            themeRawValue = try container.decodeIfPresent(String.self, forKey: .themeRawValue) ?? "midnight"
-            appearanceModeRawValue = try container.decodeIfPresent(String.self, forKey: .appearanceModeRawValue) ?? "palette"
-            dialStyleRawValue = try container.decodeIfPresent(String.self, forKey: .dialStyleRawValue) ?? "classic"
-            displayScaleRawValue = try container.decodeIfPresent(String.self, forKey: .displayScaleRawValue) ?? "standard"
-            dialMaximum = try container.decodeIfPresent(Double.self, forKey: .dialMaximum) ?? 50
-        }
-    }
-
-    public var driveID: UUID
-    public var startedAt: Date
-}
-
-/// Accent colours derived from the driver's theme. Text always uses the
-/// system's semantic colours so it stays legible over the system-provided
-/// Liquid Glass background of the Lock Screen presentation.
+/// One brand palette; payload carries only layout/drive values, not theme names.
 private struct DrivePalette {
-    let accent: Color
-    let mint: Color
-    let warning: Color
-
-    init(theme: String, mode: String) {
-        if mode == "palette" {
-            switch theme {
-            case "ocean":
-                accent = Color(red: 0.24, green: 0.86, blue: 0.75)
-                mint = Color(red: 0.42, green: 0.88, blue: 0.66)
-            case "graphite":
-                accent = Color(red: 1.0, green: 0.72, blue: 0.33)
-                mint = Color(red: 0.48, green: 0.85, blue: 0.60)
-            case "forest":
-                accent = Color(red: 0.35, green: 0.85, blue: 0.56)
-                mint = Color(red: 0.68, green: 0.87, blue: 0.55)
-            case "ember":
-                accent = Color(red: 0.95, green: 0.58, blue: 0.34)
-                mint = Color(red: 0.52, green: 0.82, blue: 0.65)
-            case "aurora":
-                accent = Color(red: 0.64, green: 0.60, blue: 1.0)
-                mint = Color(red: 0.48, green: 0.90, blue: 0.78)
-            default:
-                accent = Color(red: 0.32, green: 0.80, blue: 0.99)
-                mint = Color(red: 0.36, green: 0.89, blue: 0.70)
-            }
-        } else {
-            accent = Color(red: 0.38, green: 0.66, blue: 1.0)
-            mint = Color(red: 0.34, green: 0.84, blue: 0.62)
-        }
-        warning = Color(red: 1.0, green: 0.45, blue: 0.38)
-    }
+    let accent = Color(red: 0.32, green: 0.80, blue: 0.99)
+    let mint = Color(red: 0.36, green: 0.89, blue: 0.70)
+    let warning = Color(red: 1.0, green: 0.45, blue: 0.38)
 }
 
 private func driveStatusText(isStale: Bool, isEnded: Bool, isRunning: Bool) -> String {
@@ -189,9 +72,7 @@ private struct LockScreenDriveActivityView: View {
 
     private var state: VeluraDriveActivityAttributes.ContentState { context.state }
     private var isStale: Bool { context.isStale && !state.isEnded }
-    private var palette: DrivePalette {
-        DrivePalette(theme: state.themeRawValue, mode: state.appearanceModeRawValue)
-    }
+    private var palette: DrivePalette { DrivePalette() }
     private var distanceUnit: String { state.usesMiles ? "mi" : "km" }
     private var speedUnit: String { state.usesMiles ? "mph" : "km/h" }
     private var conversion: Double { state.usesMiles ? 0.621371 : 1 }
@@ -322,9 +203,7 @@ private struct DynamicIslandDriveActivityView {
 
     private var state: VeluraDriveActivityAttributes.ContentState { context.state }
     private var isStale: Bool { context.isStale && !state.isEnded }
-    private var palette: DrivePalette {
-        DrivePalette(theme: state.themeRawValue, mode: state.appearanceModeRawValue)
-    }
+    private var palette: DrivePalette { DrivePalette() }
     private var speedUnit: String { state.usesMiles ? "mph" : "km/h" }
     private var distanceUnit: String { state.usesMiles ? "mi" : "km" }
     private var conversion: Double { state.usesMiles ? 0.621371 : 1 }

@@ -697,6 +697,30 @@ struct PortableLogicTests {
         #expect(AccelerationTimingClock.sampleTimes(locationTimestamps: [], callbackMonotonic: 0).isEmpty)
     }
 
+    @Test func requestGenerationRejectsStaleAsyncResults() {
+        var generation = RequestGeneration()
+        #expect(generation.value == 0)
+        #expect(generation.isCurrent(0))
+
+        let first = generation.advance()
+        #expect(first == 1)
+        #expect(generation.isCurrent(first))
+        #expect(!generation.isCurrent(0))
+
+        // Advancing for a newer search, directions request or media refresh
+        // invalidates everything that started before it.
+        let second = generation.advance()
+        #expect(second == 2)
+        #expect(!generation.isCurrent(first))
+        #expect(generation.isCurrent(second))
+
+        var search = RequestGeneration()
+        let started = search.value
+        #expect(search.isCurrent(started))
+        search.advance()
+        #expect(!search.isCurrent(started))
+    }
+
     private func temporaryHistoryStorage() -> (URL, UserDefaults, String) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("VeluraLogic-\(UUID().uuidString)")
         let suiteName = "VeluraLogicTests.\(UUID().uuidString)"

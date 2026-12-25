@@ -342,9 +342,6 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             isRunning: isSessionActive && !ended,
             isEnded: ended,
             usesMiles: defaults.bool(forKey: "speedometer.usesMiles"),
-            themeRawValue: AppAppearance.shared.theme.rawValue,
-            appearanceModeRawValue: AppAppearance.shared.appearanceMode.rawValue,
-            dialStyleRawValue: AppAppearance.shared.dialStyle.rawValue,
             displayScaleRawValue: defaults.string(forKey: "speedometer.dashboard.displayScale") ?? DashboardDisplayScale.standard.rawValue,
             dialMaximum: liveActivityDialMaximum
         )
@@ -1263,13 +1260,11 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
             }
             let completedDrives = DriveHistoryStore.shared.drives
             guard let snapshot = result.snapshot else {
-                if result.errorMessage == nil {
-                    DriveLiveActivityController.shared.reconcile(
-                        activeDriveID: nil,
-                        state: nil,
-                        completedDrives: completedDrives
-                    )
-                }
+                DriveLiveActivityController.shared.reconcile(
+                    activeDriveID: nil,
+                    state: nil,
+                    completedDrives: completedDrives
+                )
                 self.isDriveStorageLoading = false
                 return
             }

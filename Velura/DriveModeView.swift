@@ -229,6 +229,7 @@ struct DriveModeView: View {
         }
         .onDisappear {
             media.stopMonitoring()
+            navigation.cancelPendingRequests()
         }
         .confirmationDialog("Finish this drive?", isPresented: $showingEndConfirmation, titleVisibility: .visible) {
             Button("Finish & save drive", role: .destructive) {
@@ -1274,6 +1275,9 @@ struct DriveModeView: View {
             }
         }
         .preferredColorScheme(appearance.preferredColorScheme)
+        .onDisappear {
+            navigation.cancelSearch()
+        }
     }
 
     private var spotifySetupSheet: some View {

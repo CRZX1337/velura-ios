@@ -3,92 +3,6 @@ import Foundation
 import OSLog
 import UIKit
 
-public struct VeluraDriveActivityAttributes: ActivityAttributes {
-    public struct ContentState: Codable, Hashable {
-        public enum GPSFreshness: String, Codable, Hashable {
-            case good
-            case searching
-            case stale
-            case unreliable
-            case unavailable
-        }
-
-        public var speedKmh: Double
-        public var elapsedSeconds: TimeInterval
-        public var distanceKm: Double
-        public var topSpeedKmh: Double
-        public var gpsFreshness: GPSFreshness
-        public var updatedAt: Date
-        public var isRunning: Bool
-        public var isEnded: Bool
-        public var usesMiles: Bool
-        public var themeRawValue: String
-        public var appearanceModeRawValue: String
-        public var dialStyleRawValue: String
-        public var displayScaleRawValue: String
-        public var dialMaximum: Double
-
-        public init(
-            speedKmh: Double,
-            elapsedSeconds: TimeInterval,
-            distanceKm: Double,
-            topSpeedKmh: Double,
-            gpsFreshness: GPSFreshness,
-            updatedAt: Date,
-            isRunning: Bool,
-            isEnded: Bool,
-            usesMiles: Bool,
-            themeRawValue: String = "midnight",
-            appearanceModeRawValue: String = "palette",
-            dialStyleRawValue: String = "classic",
-            displayScaleRawValue: String = "standard",
-            dialMaximum: Double = 50
-        ) {
-            self.speedKmh = speedKmh
-            self.elapsedSeconds = elapsedSeconds
-            self.distanceKm = distanceKm
-            self.topSpeedKmh = topSpeedKmh
-            self.gpsFreshness = gpsFreshness
-            self.updatedAt = updatedAt
-            self.isRunning = isRunning
-            self.isEnded = isEnded
-            self.usesMiles = usesMiles
-            self.themeRawValue = themeRawValue
-            self.appearanceModeRawValue = appearanceModeRawValue
-            self.dialStyleRawValue = dialStyleRawValue
-            self.displayScaleRawValue = displayScaleRawValue
-            self.dialMaximum = dialMaximum
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case speedKmh, elapsedSeconds, distanceKm, topSpeedKmh, gpsFreshness
-            case updatedAt, isRunning, isEnded, usesMiles
-            case themeRawValue, appearanceModeRawValue, dialStyleRawValue, displayScaleRawValue, dialMaximum
-        }
-
-        public init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            speedKmh = try container.decode(Double.self, forKey: .speedKmh)
-            elapsedSeconds = try container.decode(TimeInterval.self, forKey: .elapsedSeconds)
-            distanceKm = try container.decode(Double.self, forKey: .distanceKm)
-            topSpeedKmh = try container.decode(Double.self, forKey: .topSpeedKmh)
-            gpsFreshness = try container.decode(GPSFreshness.self, forKey: .gpsFreshness)
-            updatedAt = try container.decode(Date.self, forKey: .updatedAt)
-            isRunning = try container.decode(Bool.self, forKey: .isRunning)
-            isEnded = try container.decode(Bool.self, forKey: .isEnded)
-            usesMiles = try container.decode(Bool.self, forKey: .usesMiles)
-            themeRawValue = try container.decodeIfPresent(String.self, forKey: .themeRawValue) ?? "midnight"
-            appearanceModeRawValue = try container.decodeIfPresent(String.self, forKey: .appearanceModeRawValue) ?? "palette"
-            dialStyleRawValue = try container.decodeIfPresent(String.self, forKey: .dialStyleRawValue) ?? "classic"
-            displayScaleRawValue = try container.decodeIfPresent(String.self, forKey: .displayScaleRawValue) ?? "standard"
-            dialMaximum = try container.decodeIfPresent(Double.self, forKey: .dialMaximum) ?? 50
-        }
-    }
-
-    public var driveID: UUID
-    public var startedAt: Date
-}
-
 @MainActor
 final class DriveLiveActivityController {
     static let shared = DriveLiveActivityController()
@@ -125,14 +39,14 @@ final class DriveLiveActivityController {
         isDismissedForCurrentDrive = false
         pendingState = nil
         lastSubmittedAt = .distantPast
+        pendingEndingStates = pendingEndingStates.filter { requestInFlightDriveIDs.contains($0.key) }
 
         let completedDrivesByID = Dictionary(uniqueKeysWithValues: completedDrives.map { ($0.id, $0) })
         let existingActivities = Activity<VeluraDriveActivityAttributes>.activities
         let liveActivities = existingActivities.filter { $0.activityState == .active || $0.activityState == .stale }
-        let matchingActivities = activeDriveID.map { driveID in
-            liveActivities.filter { $0.attributes.driveID == driveID }
-        } ?? []
-        let matchingActivity = matchingActivities.first
+        let matchingActivity = activeDriveID.flatMap { driveID in
+            liveActivities.first { $0.attributes.driveID == driveID }
+        }
 
         for existingActivity in liveActivities {
             if existingActivity.id == matchingActivity?.id { continue }
@@ -169,12 +83,15 @@ final class DriveLiveActivityController {
         if currentDriveID != driveID {
             guard UIApplication.shared.applicationState == .active else { return }
             updateTask?.cancel()
+            updateTask = nil
             activityStateTask?.cancel()
+            activityStateTask = nil
             activity = nil
             pendingState = nil
             currentDriveID = driveID
             requestAttempted = false
             isDismissedForCurrentDrive = false
+            lastSubmittedAt = .distantPast
         }
 
         guard currentDriveID == driveID, !isDismissedForCurrentDrive else { return }
@@ -242,6 +159,7 @@ final class DriveLiveActivityController {
                 }
             } catch {
                 self?.requestInFlightDriveIDs.remove(driveID)
+                self?.pendingEndingStates.removeValue(forKey: driveID)
                 self?.logger.error("Could not start the drive Live Activity: \(String(describing: error), privacy: .public)")
             }
         }
@@ -288,7 +206,8 @@ final class DriveLiveActivityController {
             activityStateTask = nil
         }
 
-        if requestInFlightDriveIDs.contains(driveID) {
+        let hasPendingRequest = requestInFlightDriveIDs.contains(driveID)
+        if hasPendingRequest {
             pendingEndingStates[driveID] = state
         }
         let finalContent = ActivityContent(state: state, staleDate: nil)
@@ -298,14 +217,20 @@ final class DriveLiveActivityController {
                 finalContent,
                 dismissalPolicy: .after(dismissalDate)
             )
-            self?.pendingEndingStates.removeValue(forKey: driveID)
+            if !hasPendingRequest {
+                self?.pendingEndingStates.removeValue(forKey: driveID)
+            }
         }
     }
 
     private func activityContent(
         for state: VeluraDriveActivityAttributes.ContentState
     ) -> ActivityContent<VeluraDriveActivityAttributes.ContentState> {
-        let staleDate = state.isEnded ? nil : Date().addingTimeInterval(activeContentStaleAfter)
+        // Only a running drive is expected to keep refreshing. Paused and
+        // completed drives stay valid without the system flagging them stale.
+        let staleDate = (state.isRunning && !state.isEnded)
+            ? Date().addingTimeInterval(activeContentStaleAfter)
+            : nil
         return ActivityContent(state: state, staleDate: staleDate)
     }
 
@@ -368,7 +293,8 @@ final class DriveLiveActivityController {
         pendingState = nil
         lastSubmittedAt = Date()
         let content = activityContent(for: state)
-        Task {
+        Task { [weak self] in
+            guard let self, self.activity?.id == activity.id else { return }
             await activity.update(content)
         }
     }
@@ -385,6 +311,8 @@ final class DriveLiveActivityController {
                 self.pendingState = nil
                 self.updateTask?.cancel()
                 self.updateTask = nil
+                self.activityStateTask = nil
+                self.lastSubmittedAt = .distantPast
                 return
             }
         }
