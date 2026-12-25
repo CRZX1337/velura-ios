@@ -17,6 +17,7 @@ APP = ROOT / "Velura"
 DEST = pathlib.Path(__file__).resolve().parent / "Sources" / "VeluraCore"
 
 PORTABLE_FILES = [
+    "AccelerationTiming.swift",
     "DriveModels.swift",
     "DriveSession.swift",
     "DriveFileStorage.swift",

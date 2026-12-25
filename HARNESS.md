@@ -32,20 +32,22 @@ Apple-only dependency and runs it with Swift Testing on this machine:
 
 | File | Why it is portable |
 |---|---|
+| `Velura/AccelerationTiming.swift` | pure interpolation/state transitions for timed runs |
 | `Velura/DriveModels.swift` | Codable value types, Foundation only |
+| `Velura/DriveSession.swift` | pure session state machine |
 | `Velura/DriveFileStorage.swift` | `FileManager` + `JSONEncoder` |
 | `Velura/DrivingInsightsCalculator.swift` | pure math over drives |
 | `Velura/GPXExporter.swift` | string/XML generation |
 
 `tools/logic-tests/prepare.py` copies those files into the package (`Sources/VeluraCore/` is
-generated and git-ignored — never edit it). 8 tests, ~0.03 s:
+generated and git-ignored — never edit it). 16 tests, ~0.03 s:
 
 ```bash
 python tools/logic-tests/prepare.py
 swift test --package-path tools/logic-tests
 ```
 
-`VeluraTests/VeluraTests.swift` (32 tests, device-side) remains the full suite; it needs
+`VeluraTests/VeluraTests.swift` (36 tests, device-side) remains the full suite; it needs
 XCTest + CoreLocation and runs in the `build-ipa` workflow.
 
 ## Lane 2 — macOS CI (the only truth about rendering)

@@ -2,13 +2,6 @@ import CoreLocation
 import Foundation
 import UIKit
 
-enum AccelerationTestState: Equatable {
-    case ready
-    case waitingForMovement
-    case timing
-    case completed
-}
-
 struct AccelerationAttempt: Codable, Equatable, Identifiable {
     let id: UUID
     let targetKmh: Int
@@ -98,7 +91,6 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published private(set) var accelerationPreset = 50
     @Published private(set) var customAccelerationTargetKmh = 80
     @Published private(set) var accelerationTargetKmh = 50.0
-    @Published private(set) var accelerationState: AccelerationTestState = .ready
     @Published private(set) var accelerationResult: TimeInterval?
     @Published private(set) var bestAccelerationTime: TimeInterval?
     @Published private(set) var accelerationAttempts: [AccelerationAttempt] = []
@@ -109,8 +101,10 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private let defaults = UserDefaults.standard
     private let accelerationAttemptsStorageKey = "speedometer.acceleration.attempts"
     private let gpsFixStaleAfter = GPSLocationFilter.freshnessWindow
+    private let defaultLocationDistanceFilter: CLLocationDistance = 5
     private var gpsFreshnessTimer: Timer?
     private var session = DriveSessionMachine()
+    private var accelerationTiming = AccelerationTimingMachine()
     private var previousLocation: CLLocation?
     private var lastValidLocation: CLLocation?
     @Published private(set) var routeCoordinates: [DriveRoutePoint] = []
@@ -122,9 +116,6 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     private var routeSegmentIndex = 0
     private var interruptionGaps: [DriveInterruptionGap] = []
     private var pendingGapStartAt: Date?
-    private var accelerationRunStartedAt: Date?
-    @Published private(set) var canBeginAccelerationRun = false
-    private let accelerationStartThresholdKmh = 2.0
     private let movingSpeedThresholdKmh = 3.0
     private var overspeedWarningEnabled = false
     private var overspeedThresholdKmh = 100.0
@@ -160,6 +151,10 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     /// GPS is streaming for either a drive or an acceleration test.
     private var isGPSStreaming: Bool { session.isGPSStreaming }
 
+    var accelerationState: AccelerationTestState { accelerationTiming.state }
+    var canBeginAccelerationRun: Bool { accelerationTiming.canBeginAccelerationRun }
+    private var accelerationRunStartedAt: Date? { accelerationTiming.runStartedAt }
+
     /// Runs a lifecycle mutation and notifies SwiftUI only when the phase changed.
     @discardableResult
     private func withSession<T>(_ body: (inout DriveSessionMachine) -> T) -> T {
@@ -171,12 +166,38 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         return result
     }
 
+    /// Runs a timing mutation, republishes when its observable state changes,
+    /// and keeps the location update cadence in sync with the run state.
+    @discardableResult
+    private func withAcceleration<T>(_ body: (inout AccelerationTimingMachine) -> T) -> T {
+        let beforeState = accelerationTiming.state
+        let beforeCanBegin = accelerationTiming.canBeginAccelerationRun
+        let beforeStartedAt = accelerationTiming.runStartedAt
+        let result = body(&accelerationTiming)
+        if accelerationTiming.state != beforeState
+            || accelerationTiming.canBeginAccelerationRun != beforeCanBegin
+            || accelerationTiming.runStartedAt != beforeStartedAt {
+            objectWillChange.send()
+        }
+        updateLocationUpdateFilter()
+        return result
+    }
+
+    private func updateLocationUpdateFilter() {
+        let highFrequency = accelerationTiming.state == .waitingForMovement
+            || accelerationTiming.state == .timing
+        let filter = highFrequency ? kCLDistanceFilterNone : defaultLocationDistanceFilter
+        if locationManager.distanceFilter != filter {
+            locationManager.distanceFilter = filter
+        }
+    }
+
     override init() {
         authorizationStatus = locationManager.authorizationStatus
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
-        locationManager.distanceFilter = 5
+        locationManager.distanceFilter = defaultLocationDistanceFilter
         locationManager.activityType = .automotiveNavigation
         locationManager.pausesLocationUpdatesAutomatically = false
         if defaults.object(forKey: "speedometer.keepScreenAwake") != nil {
@@ -592,9 +613,12 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
         accelerationResult = nil
         isNewAccelerationBest = false
         accelerationInterruptedForGPS = false
-        accelerationRunStartedAt = nil
-        accelerationState = .waitingForMovement
-        canBeginAccelerationRun = hasCurrentGPSFix && rawSpeedKmh < accelerationStartThresholdKmh
+        let referenceSample = hasCurrentGPSFix
+            ? lastValidLocation.map { AccelerationSample(timestamp: $0.timestamp, speedKmh: rawSpeedKmh) }
+            : nil
+        withAcceleration {
+            $0.arm(targetKmh: accelerationTargetKmh, referenceSample: referenceSample)
+        }
 
         // An acceleration test never owns a drive record. From idle it starts a
         // GPS-only test session; alongside an active drive it only borrows samples.
@@ -604,12 +628,10 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     func resetAccelerationTest() {
-        canBeginAccelerationRun = false
-        accelerationRunStartedAt = nil
+        withAcceleration { $0.reset() }
         accelerationResult = nil
         isNewAccelerationBest = false
         accelerationInterruptedForGPS = false
-        accelerationState = .ready
     }
 
     /// Ends the acceleration-test UI session. Test-only GPS is stopped and
@@ -1047,11 +1069,9 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     private func interruptAccelerationTestForGPSIssue() {
         guard accelerationState == .waitingForMovement || accelerationState == .timing else { return }
-        canBeginAccelerationRun = false
-        accelerationRunStartedAt = nil
+        withAcceleration { $0.interrupt() }
         accelerationResult = nil
         isNewAccelerationBest = false
-        accelerationState = .ready
         accelerationInterruptedForGPS = true
     }
 
@@ -1415,34 +1435,34 @@ final class SpeedometerModel: NSObject, ObservableObject, CLLocationManagerDeleg
 
     private func updateAccelerationTest(speedKmh: Double, at timestamp: Date) {
         guard hasCurrentGPSFix else { return }
-        switch accelerationState {
-        case .waitingForMovement:
-            if speedKmh < accelerationStartThresholdKmh {
-                canBeginAccelerationRun = true
-            } else if canBeginAccelerationRun {
-                canBeginAccelerationRun = false
-                accelerationRunStartedAt = timestamp
-                accelerationState = .timing
-            }
-        case .timing:
-            guard speedKmh >= accelerationTargetKmh else { return }
-            let result = max(0, timestamp.timeIntervalSince(accelerationRunStartedAt ?? timestamp))
-            let targetKmh = Int(accelerationTargetKmh.rounded())
-            let previousBest = bestAccelerationTime
-            accelerationResult = result
-            accelerationState = .completed
-            accelerationAttempts.insert(AccelerationAttempt(targetKmh: targetKmh, duration: result, date: timestamp), at: 0)
-            persistAccelerationAttempts()
-
-            if previousBest == nil || result < previousBest! {
-                bestAccelerationTime = result
-                isNewAccelerationBest = true
-            }
-            if let bestAccelerationTime {
-                defaults.set(bestAccelerationTime, forKey: "speedometer.acceleration.best.\(targetKmh)")
-            }
-        case .ready, .completed:
+        let outcome = withAcceleration {
+            $0.process(AccelerationSample(timestamp: timestamp, speedKmh: speedKmh))
+        }
+        switch outcome {
+        case .none, .started:
             break
+        case .completed(_, let endedAt, let duration):
+            completeAccelerationTest(duration: duration, at: endedAt)
+        case .interrupted:
+            accelerationResult = nil
+            isNewAccelerationBest = false
+            accelerationInterruptedForGPS = true
+        }
+    }
+
+    private func completeAccelerationTest(duration: TimeInterval, at date: Date) {
+        let targetKmh = Int(accelerationTargetKmh.rounded())
+        let previousBest = bestAccelerationTime
+        accelerationResult = duration
+        accelerationAttempts.insert(AccelerationAttempt(targetKmh: targetKmh, duration: duration, date: date), at: 0)
+        persistAccelerationAttempts()
+
+        if previousBest.map({ duration < $0 }) ?? true {
+            bestAccelerationTime = duration
+            isNewAccelerationBest = true
+        }
+        if let bestAccelerationTime {
+            defaults.set(bestAccelerationTime, forKey: "speedometer.acceleration.best.\(targetKmh)")
         }
     }
 }
